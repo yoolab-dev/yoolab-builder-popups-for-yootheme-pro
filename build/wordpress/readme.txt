@@ -72,6 +72,10 @@ Delete the older copy only while the new one is active. Otherwise the Site-wide 
 
 == Changelog ==
 
+= 0.10.2 =
+* Security: the text of a popup placed inside a page and limited to some visitors or by an end date could be read by anyone through the REST API, feeds, excerpts and WooCommerce's product API. It is now left out. Open each page with such a popup in the builder, save it again, then purge the page cache.
+* Security: a popup shown only on a private or draft page also appeared on the "not found" answer at that page's address.
+
 = 0.10.1 =
 * Changed: Joomla package only (extension name). No change for WordPress.
 

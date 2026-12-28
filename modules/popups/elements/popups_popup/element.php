@@ -454,7 +454,7 @@ return [
                 'Only visitors who are not logged in' => 'guests',
                 'Only logged-in users' => 'members',
             ],
-            'description' => 'Decided on the server. Safe with page caches: they never serve cached pages to logged-in users.',
+            'description' => 'Decided on the server. Safe with page caches: they never serve cached pages to logged-in users. This rule hides the popup, it does not protect its text: a popup inside a page is stored with that page, where others can read it (for example through the REST API). Put text that must stay private in a site-wide popup.',
         ],
         'roles_list' => [
             'label' => $isJoomla

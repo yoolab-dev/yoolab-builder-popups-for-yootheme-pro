@@ -3,7 +3,7 @@
 Popups whose content is a **YOOtheme Pro builder layout**, shown in a native `<dialog>` with
 triggers, frequency caps and accessible defaults. Open source (MIT).
 
-- **Status:** 0.10.1 ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0.60+, PHP 8.3+.
+- **Status:** 0.10.2 ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0.60+, PHP 8.3+.
 - **Licence:** MIT; the Joomla package is distributed under GPL-2.0-or-later (required by the Joomla Extensions Directory). YOOtheme Pro is not included; see `NOTICE`.
 - **Feasibility spike:** [`spike/README.md`](spike/README.md)
 
@@ -23,7 +23,7 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 | **Site-wide popups**: WordPress: Appearance → Site-wide popups opens the builder on a private page. Joomla: plugin settings → *Manage site-wide popups* opens the builder on an unpublished article (alias `popups-site-wide`). Their Popup elements render on the whole site | |
 | **Rules**: show/hide on URL patterns, on **pages** picked from a list (WordPress; a picked page or a URL pattern is enough, hide lists always win) and, on Joomla, **menu items** picked from a list of every menu (server, cache-safe), devices and start date (browser), end date (both); dates are read in the site timezone | Other languages: add `modules/popups/languages/<locale>.json` (plus `build/joomla/language/<tag>/` for Joomla) |
 | Consent-aware storage; automatic modals wait for the consent banner: YOOtheme's, Complianz or CookieYes (both checked live on WordPress, 2026-12-13: Complianz 7.5.9 EU opt-in, CookieYes 3.6.0), or one the site registers | Country rule outside Brazil on real Cloudflare (live test ran from BR only) |
-| **Audience** (M5): everyone / only visitors not logged in / only logged-in users, optionally limited to **roles** picked from a list (WordPress roles, Joomla user groups), decided on the server (page caches never serve logged-in users) | Caches configured to serve cached pages to logged-in users (e.g. WP Rocket "user cache") would bypass the audience rule |
+| **Audience** (M5): everyone / only visitors not logged in / only logged-in users, optionally limited to **roles** picked from a list (WordPress roles, Joomla user groups), decided on the server (page caches never serve logged-in users). It hides a popup, it does not protect its text: see [Text that must stay private](#text-that-must-stay-private) | Caches configured to serve cached pages to logged-in users (e.g. WP Rocket "user cache") would bypass the audience rule |
 | **Country** (M5), verified live on Cloudflare 2026-12-11 (real `/cdn-cgi/trace` → `loc=BR`, BR popup opened, PT-only stayed closed): show / hide lists, read in the browser from Cloudflare's `/cdn-cgi/trace` or a `<meta name="popups-country">` injected at the edge; unknown country → show-list popups stay closed | |
 | M5 fields checked in the real builder UI (Rules: Visitors, Roles, countries; Advanced: Analytics), 2026-12-11 | |
 | **Analytics** (M5, opt-in per popup): open / close / convert forwarded to the site's own GTM / gtag, Matomo, Plausible or Umami; with a [consent banner](#consent-banners) only after "statistics" is accepted | |
@@ -110,6 +110,26 @@ can run code on the server), so update it first. The plugin does not block older
 no longer tested on them.
 
 To build from source instead: `bin/build.sh all <version>` writes both zips to `dist/`.
+
+## Text that must stay private
+
+The rules (visitors, roles, dates…) decide who sees a popup open. YOOtheme stores the text of a popup
+placed **inside a page** with that page, so the plugin also keeps it out of what the site sends to
+visitors. For a popup limited to some visitors or with an end date:
+
+- its text is not written into the page's plain text (excerpts, article lists, feeds). Pages saved with
+  version 0.10.1 or older still hold it: open them in the builder and save them again;
+- the page's stored layout is left out of the WordPress REST API, WooCommerce's product API, full-text
+  feeds, and the page itself while YOOtheme Pro is off. No need to save again. Editors still get it.
+
+What remains: WordPress's search finds the page by the popup's words (without showing them), other
+plugins may read the page's stored text directly, and nothing is filtered while this plugin is off.
+
+So for text that must stay private, put the popup in **Site-wide popups** and choose its page in the Rules
+tab. Its text is stored in a private page (WordPress) or an unpublished article (Joomla), which visitors
+cannot open, and is sent only to visitors who pass the visitor, role, page and end date rules. Leave that
+page private and that article unpublished. Start date, days and hours, devices, countries and traffic
+source are checked in the browser: they never keep text private.
 
 ## Markup contract (for themes and integrations)
 
@@ -212,7 +232,8 @@ YOOtheme's own label too: only translate the plugin's texts.
 ### Hide a popup on the server
 
 Runs after the builder rules, before the popup is rendered (a hidden popup sends nothing to the
-browser). A page cache stores the result like the rest of the page. The popup is
+browser). A page cache stores the result like the rest of the page. For a popup inside a page this
+does not protect its text ([why](#text-that-must-stay-private)). The popup is
 `['key' => 'popups-…', 'name' => …, 'layout' => …, 'trigger' => …]`.
 
 ```php

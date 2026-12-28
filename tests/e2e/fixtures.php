@@ -321,6 +321,17 @@ foreach ($scenarios03 as $slug => $elements) {
 $pages['siteA'] = $upsert('popups-e2e-site-a', 'Popups e2e Site A', $page([$host]));
 $pages['siteB'] = $upsert('popups-e2e-site-b', 'Popups e2e Site B', $page([$host]));
 
+// Not public yet: their address answers 404 to visitors, and WordPress still keeps the page as the queried
+// object of that answer. A site-wide popup picked for these pages must not be on it.
+$pages['private'] = $upsert('popups-e2e-private', 'Popups e2e Private', $page([$host]));
+wp_update_post(['ID' => $pages['private'], 'post_status' => 'private']);
+$pages['scheduled'] = $upsert('popups-e2e-scheduled', 'Popups e2e Scheduled', $page([$host]));
+$nextYear = gmdate('Y-m-d H:i:s', time() + YEAR_IN_SECONDS);
+wp_update_post(['ID' => $pages['scheduled'], 'post_status' => 'future', 'edit_date' => true, 'post_date' => $nextYear, 'post_date_gmt' => $nextYear]);
+
+// Filled and saved by the picker suite through the builder: what a save writes into the page.
+$pages['restricted'] = $upsert('popups-e2e-restricted', 'Popups e2e Restricted text', 'Empty until the picker suite saves it.');
+
 $site = (new YoolabPopups\WordPress\SitePage())->ensure();
 $only = static fn(string $slug): array => ['show_on' => "/{$slug}*", 'trigger' => 'load', 'frequency' => 'always'];
 
@@ -335,6 +346,7 @@ wp_update_post([
         $popup(['title' => 'Site expired', 'popup_key' => 'site-expired', 'end' => '2020-01-01 00:00'] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-EXPIRED')]),
         $popup(['title' => 'Site future', 'popup_key' => 'site-future', 'start' => '2099-01-01 00:00'] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-FUTURE')]),
         $popup(['title' => 'Site hidden', 'popup_key' => 'site-hidden', 'hide_on' => '/popups-e2e-site-b*'] + $only('popups-e2e-site-'), [$headline('E2E-SITE-HIDDEN')]),
+        $popup(['title' => 'Not public yet', 'popup_key' => 'not-public', 'trigger' => 'load', 'pages_show' => [$pages['private'], $pages['scheduled']]], [$headline('E2E-NOT-PUBLIC')]),
         // Content rules evaluated for the page being viewed, not for the Site-wide page.
         $popup(['title' => 'Site type', 'trigger' => 'click', 'popup_key' => 'site-type', 'types_show' => 'page'] + $only('popups-e2e-site-a'), [$headline('E2E-SITE-TYPE')]),
         $popup(['title' => 'Site type no', 'trigger' => 'click', 'popup_key' => 'site-type-no', 'types_show' => 'post'] + $only('popups-e2e-site-a'), [$headline('E2E-SITE-TYPE-NO')]),

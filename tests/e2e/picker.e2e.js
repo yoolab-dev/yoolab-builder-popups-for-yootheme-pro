@@ -288,6 +288,41 @@ async (page) => {
   await page.evaluate(() => document.getElementById('popups-picker-e2e-3')?.remove());
 
   await page.evaluate(() => document.getElementById('popups-picker-e2e')?.remove());
+  // A page saved in the builder: its plain text (excerpts, feeds, search, REST) leaves out the popups that
+  // are not for everyone, and the layout YOOtheme stores after it is left out of every public answer. The
+  // builder still gets that layout, restricted popups included (content.raw, editors only).
+  if (!isJoomla) {
+    const read = async () => (await (await page.request.get(`${base}/wp-json/wp/v2/pages?slug=popups-e2e-restricted`)).json())[0];
+    const target = await read();
+    if (target) {
+      const saved = await page.evaluate(async (id) => {
+        const node = (type, props = {}, children = []) => ({ type, props, children });
+        const popup = (props, text) => node('popups_popup', { trigger: 'click', ...props }, [node('row', {}, [node('column', {}, [node('headline', { content: text })])])]);
+        const content = node('layout', {}, [node('section', {}, [node('row', {}, [node('column', {}, [
+          node('text', { content: 'E2E-PAGE-TEXT' }),
+          popup({ popup_key: 'text-all' }, 'E2E-TEXT-ALL'),
+          popup({ popup_key: 'text-members', audience: 'members' }, 'E2E-TEXT-MEMBERS'),
+          popup({ popup_key: 'text-guests', audience: 'guests' }, 'E2E-TEXT-GUESTS'),
+          popup({ popup_key: 'text-ended', end: '2099-01-01 00:00' }, 'E2E-TEXT-ENDED'),
+        ])])])]);
+        const data = btoa(JSON.stringify({ id, content, collision: { contentHash: '' } }));
+        return window.yootheme.http('page').post({ page: data, overwrite: 1 }).json((r) => String(r.id)).catch((e) => `error ${e.status}`);
+      }, target.id);
+      const after = await read();
+      const found = (html) => [...new Set(html.match(/E2E-[A-Z-]+/g) ?? [])].join(',');
+      const expected = 'E2E-PAGE-TEXT,E2E-TEXT-ALL';
+      check('save: the page text holds the popup for everyone, not the restricted ones', saved === String(target.id) && found(after.content.rendered) === expected, `saved ${saved}, ${found(after.content.rendered)}`);
+      const raw = await page.evaluate(async (id) => {
+        const nonce = await (await fetch('/wp-admin/admin-ajax.php?action=rest-nonce')).text();
+        return (await (await fetch(`/?rest_route=/wp/v2/pages/${id}&context=edit`, { headers: { 'X-WP-Nonce': nonce } })).json()).content?.raw ?? '';
+      }, target.id);
+      check('save: the stored layout keeps every popup for the builder', ['ALL', 'MEMBERS', 'GUESTS', 'ENDED'].every((name) => raw.includes(`E2E-TEXT-${name}`)), found(raw));
+      check('save: so does the excerpt', found(after.excerpt.rendered) === expected, found(after.excerpt.rendered));
+    } else {
+      results.push({ name: 'save: restricted popups stay out of the page text', pass: false, skip: true, detail: 'fixture page popups-e2e-restricted not found' });
+    }
+  }
+
   // "Copy link" on a popup card of the preview (popups.js copyLink). WordPress: the customizer is
   // opened on the fixture page "Popups e2e Delay", which holds a popup. Joomla: no fixture here, so
   // the check is reported as skipped, not passed.

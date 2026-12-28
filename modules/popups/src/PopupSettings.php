@@ -224,6 +224,16 @@ final class PopupSettings
     }
 
     /**
+     * Whether some visitors must not read the popup's text, or not after a date. Its text then stays
+     * out of the plain text YOOtheme stores with the page, which feeds, excerpts, search and the REST
+     * API show to anyone. (Roles only count with audience "members".)
+     */
+    public function isRestricted(): bool
+    {
+        return $this->audience !== 'everyone' || $this->end !== null;
+    }
+
+    /**
      * Server-side decision, safe under page cache: URL rules (the URL is the cache key), an end
      * date already in the past, and the audience — page caches (WP Super Cache, Joomla's page
      * cache) and static exports never serve cached pages to logged-in visitors. Device, start
