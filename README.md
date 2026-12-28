@@ -113,21 +113,23 @@ To build from source instead: `bin/build.sh all <version>` writes both zips to `
 
 ## Text that must stay private
 
-The rules (visitors, roles, dates…) decide who sees a popup open. They do not protect the text of a
-popup placed **inside a page**: YOOtheme stores the whole layout with that page, so anyone who may read
-the page can also read the popup's text, for example through the WordPress REST API.
+The rules (visitors, roles, dates…) decide who sees a popup open. YOOtheme stores the text of a popup
+placed **inside a page** with that page, so the plugin also keeps it out of what the site sends to
+visitors. For a popup limited to some visitors or with an end date:
 
-Put such a popup in **Site-wide popups** and choose its page in the Rules tab. Its text is stored in a
-private page (WordPress) or an unpublished article (Joomla), which visitors cannot open, and is sent
-only to visitors who pass the visitor, role, page and end date rules. Leave that page private and that
-article unpublished. Start date, days and hours, devices, countries and traffic source are checked in
-the browser: they never keep text private.
+- its text is not written into the page's plain text (excerpts, article lists, feeds). Pages saved with
+  version 0.10.1 or older still hold it: open them in the builder and save them again;
+- the page's stored layout is left out of the WordPress REST API, WooCommerce's product API, full-text
+  feeds, and the page itself while YOOtheme Pro is off. No need to save again. Editors still get it.
 
-A popup inside a page that is limited to some visitors or has an end date also stays out of the plain
-text stored with the page, which excerpts, article lists and feeds show. Pages saved with version 0.10.1
-or older still hold it: open them in the builder and save them again. The stored layout keeps the text
-either way: the WordPress REST API and full-text feeds send it as an HTML comment, and WordPress's search
-finds the page by its words.
+What remains: WordPress's search finds the page by the popup's words (without showing them), other
+plugins may read the page's stored text directly, and nothing is filtered while this plugin is off.
+
+So for text that must stay private, put the popup in **Site-wide popups** and choose its page in the Rules
+tab. Its text is stored in a private page (WordPress) or an unpublished article (Joomla), which visitors
+cannot open, and is sent only to visitors who pass the visitor, role, page and end date rules. Leave that
+page private and that article unpublished. Start date, days and hours, devices, countries and traffic
+source are checked in the browser: they never keep text private.
 
 ## Markup contract (for themes and integrations)
 

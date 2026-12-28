@@ -10,11 +10,16 @@ All notable changes to this project are documented here. Versions follow [Semant
   "not found" answer at that page's address, so its text could be read before the page was public. It
   now shows only on the page itself. Purge the page cache after updating.
 - The text of a popup placed inside a page and limited to logged-in users, to roles, to visitors who
-  are not logged in or by an end date was also written into the page's plain text, which feeds,
-  excerpts, search and the REST API show to anyone. New saves leave it out. **What to do:** open each
-  page with such a popup in the builder and save it again. YOOtheme itself still stores the layout, text
-  included, with the page, and the WordPress REST API and full-text feeds send that layout as an HTML
-  comment, so move text that must stay private to **Site-wide popups**; the README explains why. Popups for everyone are stored as before.
+  are not logged in or by an end date could be read by anyone, in two ways:
+  - it was written into the page's plain text, which feeds, excerpts, search and the REST API show. New
+    saves leave it out. **What to do:** open each page with such a popup in the builder and save it again;
+  - the layout YOOtheme stores with the page went out as an HTML comment through the WordPress REST API,
+    WooCommerce's product API, full-text feeds (WordPress and Joomla) and, with YOOtheme Pro off, the page
+    itself. The plugin now leaves that layout out when it holds such a popup. Nothing to save again; purge
+    the page and feed caches.
+
+  WordPress's search still finds the page by the popup's words, without showing them. Text that must stay
+  private belongs in **Site-wide popups**; the README explains why.
 
 ## [0.10.1] - 2026-12-24
 

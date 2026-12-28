@@ -48,6 +48,13 @@ the Forms fixture `tests/Unit/fixtures/convertforms-5.2.7-all-types.json` and a 
 article. Result with the 0.2.0 zips: 7/7 on both; again with 0.3.0 (2026-12-11), 7/7 on both (Joomla:
 the conversion was saved; no notification mail reached `/tmp/joomla-mail.eml` this time).
 
+## Text of restricted popups
+
+`tests/e2e/stored-text.sh <wordpress|joomla> <base url>` asks for the `audience` fixture as an anonymous
+visitor (REST API, feeds, the page) and fails when the text of a restricted popup is in the answer. Plain
+requests, no browser. Version 0.10.1 fails, 0.11.0 passes (2026-12-28: WordPress 7.2, Joomla 6.2.2 and
+5.4.12, YOOtheme 5.0.60, also with YOOtheme off).
+
 ## Rule pick lists in the customizer (WordPress and Joomla)
 
 `tests/e2e/run.sh picker` logs in as an administrator (`POPUPS_E2E_LOGIN=user:password`), opens

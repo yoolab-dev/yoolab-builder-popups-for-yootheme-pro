@@ -16,6 +16,7 @@
 defined('ABSPATH') || exit;
 
 use YOOtheme\Application;
+use YoolabPopups\StoredLayout;
 use YoolabPopups\WordPress\MissingTheme;
 use YoolabPopups\WordPress\OlderCopy;
 
@@ -38,6 +39,13 @@ if (OlderCopy::isActive()) {
 register_activation_hook(__FILE__, function () {
     update_option('yoolab_popups_activation_notice', 1, false);
 });
+
+// Text of restricted popups stays out of the REST API, full-text feeds and, while another theme is
+// active, the page itself. First in line: later filters may rewrite the comment. WooCommerce sends
+// product texts through its own filter. The editor reads the unfiltered text and keeps the layout.
+foreach (['the_content', 'woocommerce_short_description'] as $yoolabPopupsFilter) {
+    add_filter($yoolabPopupsFilter, static fn($text) => is_string($text) ? StoredLayout::withoutRestricted($text) : $text, PHP_INT_MIN);
+}
 
 // Based on the YOOtheme Starter Plugin entry file (MIT, see NOTICE).
 add_action('after_setup_theme', function () {

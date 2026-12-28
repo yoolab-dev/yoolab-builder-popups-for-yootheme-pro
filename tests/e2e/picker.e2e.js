@@ -289,8 +289,8 @@ async (page) => {
 
   await page.evaluate(() => document.getElementById('popups-picker-e2e')?.remove());
   // A page saved in the builder: its plain text (excerpts, feeds, search, REST) leaves out the popups that
-  // are not for everyone. The layout YOOtheme stores after it still holds them (README, "Text that must
-  // stay private"), so only the part before the layout is checked.
+  // are not for everyone, and the layout YOOtheme stores after it is left out of every public answer. The
+  // builder still gets that layout, restricted popups included (content.raw, editors only).
   if (!isJoomla) {
     const read = async () => (await (await page.request.get(`${base}/wp-json/wp/v2/pages?slug=popups-e2e-restricted`)).json())[0];
     const target = await read();
@@ -309,9 +309,14 @@ async (page) => {
         return window.yootheme.http('page').post({ page: data, overwrite: 1 }).json((r) => String(r.id)).catch((e) => `error ${e.status}`);
       }, target.id);
       const after = await read();
-      const found = (html) => [...new Set(html.split('<!-- {')[0].match(/E2E-[A-Z-]+/g) ?? [])].join(',');
+      const found = (html) => [...new Set(html.match(/E2E-[A-Z-]+/g) ?? [])].join(',');
       const expected = 'E2E-PAGE-TEXT,E2E-TEXT-ALL';
       check('save: the page text holds the popup for everyone, not the restricted ones', saved === String(target.id) && found(after.content.rendered) === expected, `saved ${saved}, ${found(after.content.rendered)}`);
+      const raw = await page.evaluate(async (id) => {
+        const nonce = await (await fetch('/wp-admin/admin-ajax.php?action=rest-nonce')).text();
+        return (await (await fetch(`/?rest_route=/wp/v2/pages/${id}&context=edit`, { headers: { 'X-WP-Nonce': nonce } })).json()).content?.raw ?? '';
+      }, target.id);
+      check('save: the stored layout keeps every popup for the builder', ['ALL', 'MEMBERS', 'GUESTS', 'ENDED'].every((name) => raw.includes(`E2E-TEXT-${name}`)), found(raw));
       check('save: so does the excerpt', found(after.excerpt.rendered) === expected, found(after.excerpt.rendered));
     } else {
       results.push({ name: 'save: restricted popups stay out of the page text', pass: false, skip: true, detail: 'fixture page popups-e2e-restricted not found' });

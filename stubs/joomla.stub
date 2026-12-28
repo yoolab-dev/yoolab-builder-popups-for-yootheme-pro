@@ -90,6 +90,11 @@ namespace Joomla\CMS\Menu {
 namespace Joomla\CMS\Document {
     class Document {}
     class HtmlDocument extends Document {}
+    class FeedDocument extends Document
+    {
+        /** @var list<\Joomla\CMS\Document\Feed\FeedItem> */
+        public $items = [];
+    }
 }
 
 namespace Joomla\CMS\Application {
@@ -231,3 +236,17 @@ namespace Joomla\CMS\Log {
     }
 }
 
+namespace Joomla\CMS\Document\Feed {
+    class FeedItem
+    {
+        /** @var string|null */
+        public $description;
+    }
+}
+
+namespace Joomla\CMS\Event\Content {
+    class ContentPrepareEvent
+    {
+        public function getItem(): object {}
+    }
+}
