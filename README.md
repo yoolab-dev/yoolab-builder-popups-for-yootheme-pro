@@ -64,7 +64,7 @@ act -j check -P ubuntu-latest=catthehacker/ubuntu:act-latest --container-options
 ```
 
 The browser e2e needs YOOtheme Pro (commercial), so it stays local. Dependency updates:
-`renovate.json` (minimum release age 7 days, action digests pinned).
+`.github/dependabot.yml` (weekly; versions wait 7 days after their release).
 
 ## Layout
 
