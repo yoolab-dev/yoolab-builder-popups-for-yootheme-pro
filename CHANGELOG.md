@@ -9,6 +9,12 @@ All notable changes to this project are documented here. Versions follow [Semant
 - WordPress: a popup shown only on a private or draft page (**Show on pages**) also appeared on the
   "not found" answer at that page's address, so its text could be read before the page was public. It
   now shows only on the page itself. Purge the page cache after updating.
+- The text of a popup placed inside a page and limited to logged-in users, to roles, to visitors who
+  are not logged in or by an end date was also written into the page's plain text, which feeds,
+  excerpts, search and the REST API show to anyone. New saves leave it out. **What to do:** open each
+  page with such a popup in the builder and save it again. YOOtheme itself still stores the layout, text
+  included, with the page, so move text that must stay private to **Site-wide popups**; the README
+  explains why. Popups for everyone are stored as before.
 
 ## [0.10.1] - 2026-12-24
 

@@ -22,7 +22,9 @@ unless you ask otherwise.
     data) to analytics tools the site already loads, and only after the "statistics" consent when
     a consent tool is active.
 - **Server-side rules** (URLs, audience, roles, Joomla menu items) read only the request path and
-  the CMS's own session; they never echo request input.
+  the CMS's own session; they never echo request input. They hide a popup; the text of a popup placed
+  inside a page is stored with that page by YOOtheme and can be read by whoever may read the page.
+  Restricted text belongs in a site-wide popup (README, "Text that must stay private").
 - **Site-wide popups admin:** WordPress requires `edit_theme_options` and a nonce; Joomla runs in
   the administrator through `com_ajax` and requires `core.edit` on `com_content` and
   `com_templates` plus Joomla's form token.
