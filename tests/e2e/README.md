@@ -52,7 +52,7 @@ the conversion was saved; no notification mail reached `/tmp/joomla-mail.eml` th
 
 `tests/e2e/stored-text.sh <wordpress|joomla> <base url>` asks for the `audience` fixture as an anonymous
 visitor (REST API, feeds, the page) and fails when the text of a restricted popup is in the answer. Plain
-requests, no browser. Version 0.10.1 fails, 0.11.0 passes (2026-12-28: WordPress 7.2, Joomla 6.2.2 and
+requests, no browser. Version 0.10.1 fails, 0.10.2 passes (2026-12-28: WordPress 7.2, Joomla 6.2.2 and
 5.4.12, YOOtheme 5.0.60, also with YOOtheme off).
 
 ## Rule pick lists in the customizer (WordPress and Joomla)

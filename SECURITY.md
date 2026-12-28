@@ -24,7 +24,8 @@ unless you ask otherwise.
 - **Server-side rules** (URLs, audience, roles, Joomla menu items) read only the request path and
   the CMS's own session; they never echo request input. YOOtheme stores the text of a popup placed
   inside a page with that page; the plugin leaves it out of the REST API, feeds and other public output
-  when the popup is restricted, but other software may read the stored text directly. Private text belongs in a site-wide popup (README, "Text that must stay private").
+  when the popup is restricted, but other software may read the stored text directly. Private text
+  belongs in a site-wide popup (README, "Text that must stay private").
 - **Site-wide popups admin:** WordPress requires `edit_theme_options` and a nonce; Joomla runs in
   the administrator through `com_ajax` and requires `core.edit` on `com_content` and
   `com_templates` plus Joomla's form token.
