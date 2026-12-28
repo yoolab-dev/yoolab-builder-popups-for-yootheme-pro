@@ -452,6 +452,12 @@ async (page) => {
 
   // --- site-wide popups (M2): URL rules on the server, device and schedule in the browser ---------
   const templates = () => page.evaluate(() => [...document.querySelectorAll('template[data-popups]')].map((t) => t.dataset.popups).sort());
+  // A popup picked for a private or scheduled page: its address answers 404, without the popup's text.
+  for (const slug of urls || isStatic ? [] : ['private', 'scheduled']) {
+    const answer = await page.goto(url(slug));
+    const leak = (await answer.text()).includes('E2E-NOT-PUBLIC');
+    check(`site: the 404 of a ${slug} page holds no popup picked for it`, answer.status() === 404 && !leak, `HTTP ${answer.status()}, text ${leak ? 'found' : 'absent'}`);
+  }
   await fresh('site-a');
   check('site: popups from the Site-wide page render on matching URLs', JSON.stringify(await templates()) === JSON.stringify(['popups-site-a', 'popups-site-hidden', 'popups-site-type']), (await templates()).join(','));
   check('site: content rules use the page being viewed (own type renders, other type does not)', (await templates()).includes('popups-site-type') && !(await templates()).includes('popups-site-type-no'));
@@ -663,6 +669,10 @@ async (page) => {
     }
     await page.goto(url('audience'));
     check('audience: logged-in admin gets members-only and admins-only popups, not guests-only or customers-only', JSON.stringify(await templates()) === JSON.stringify(['popups-admins', 'popups-members']), (await templates()).join(','));
+    if (!urls && !isStatic) {
+      const answer = await page.goto(url('private'));
+      check('site: an administrator gets the popup on the private page itself', answer.status() === 200 && (await templates()).includes('popups-not-public'), `HTTP ${answer.status()}, ${(await templates()).join(',')}`);
+    }
   }
 
   return results;

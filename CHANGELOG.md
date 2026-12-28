@@ -13,8 +13,8 @@ All notable changes to this project are documented here. Versions follow [Semant
   are not logged in or by an end date was also written into the page's plain text, which feeds,
   excerpts, search and the REST API show to anyone. New saves leave it out. **What to do:** open each
   page with such a popup in the builder and save it again. YOOtheme itself still stores the layout, text
-  included, with the page, so move text that must stay private to **Site-wide popups**; the README
-  explains why. Popups for everyone are stored as before.
+  included, with the page, and the WordPress REST API and full-text feeds send that layout as an HTML
+  comment, so move text that must stay private to **Site-wide popups**; the README explains why. Popups for everyone are stored as before.
 
 ## [0.10.1] - 2026-12-24
 

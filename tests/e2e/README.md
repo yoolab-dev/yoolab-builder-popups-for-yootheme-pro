@@ -180,6 +180,12 @@ deactivated and deleted (WP-CLI and `delete_plugins()`): the Site-wide popups pa
 trashes it and leaves no option. Joomla: updated in place, `vendor/` gone, a newer version in a local
 copy of the feed is offered. Plugin Check 2.2.0: nothing found. JED Checker 3.3.0: no error.
 Result 2026-12-24 (0.10.1, Joomla extension name only, installed over the released 0.10.0): Joomla 171/171.
+Result 2026-12-28 (0.0.0-dev with the security fixes, YOOtheme Pro 5.0.60, WordPress 7.2, Joomla 6.2.2):
+WordPress 172/172 with the pages `private` and `scheduled` (their 404 holds no popup picked for them; an
+administrator gets it on the page), Joomla 172/172, picker 56/56 and 38/38 (2 skipped). The picker suite now
+saves a page through the builder: restricted popups stay out of its text and excerpt. Counter-check: these
+four checks fail on 0.10.1. The first customizer load of a new site shows a dialog that blocks the picker
+suite: open the customizer once before running it.
 
 ## Consent banners from other plugins (WordPress, manual, 2026-12-13)
 

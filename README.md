@@ -124,8 +124,10 @@ article unpublished. Start date, days and hours, devices, countries and traffic 
 the browser: they never keep text private.
 
 A popup inside a page that is limited to some visitors or has an end date also stays out of the plain
-text stored with the page, which feeds, excerpts and search show. Pages saved with version 0.10.1 or
-older still hold it: open them in the builder and save them again.
+text stored with the page, which excerpts, article lists and feeds show. Pages saved with version 0.10.1
+or older still hold it: open them in the builder and save them again. The stored layout keeps the text
+either way: the WordPress REST API and full-text feeds send it as an HTML comment, and WordPress's search
+finds the page by its words.
 
 ## Markup contract (for themes and integrations)
 
