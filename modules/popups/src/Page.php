@@ -80,10 +80,11 @@ final class Page
                     $terms = [...$terms, $term->slug, "{$term->taxonomy}:{$term->slug}"];
                 }
             }
-        } elseif ($object instanceof \WP_Post) {
+        } elseif ($object instanceof \WP_Post && is_home()) {
             // The posts page ("Blog", `page_for_posts`) is a page but not a singular view: it can
             // be picked in "Show/Hide on pages", so it needs its id; its type and terms would
-            // describe the page, not the list of posts, so they stay empty.
+            // describe the page, not the list of posts, so they stay empty. Any other post here is
+            // the 404 of a private or draft page: WordPress keeps it as the queried object.
             $id = $object->ID;
         } elseif ($object instanceof \WP_Term) {
             $terms = [$object->slug, "{$object->taxonomy}:{$object->slug}"];

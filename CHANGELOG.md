@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## [Unreleased]
 
+### Security
+
+- WordPress: a popup shown only on a private or draft page (**Show on pages**) also appeared on the
+  "not found" answer at that page's address, so its text could be read before the page was public. It
+  now shows only on the page itself. Purge the page cache after updating.
+
 ## [0.10.1] - 2026-12-24
 
 ### Changed
