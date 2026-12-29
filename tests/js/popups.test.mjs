@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { capped, copyLink, effectiveFrequency, forget, remember, scrollReached, storageAllowed } from '../../modules/popups/assets/popups.js';
+import { capped, copyLink, effectiveFrequency, forget, isSeen, remember, scrollReached, storageAllowed } from '../../modules/popups/assets/popups.js';
 
 const store = () => {
   const m = new Map();
@@ -10,6 +10,14 @@ const store = () => {
 };
 const env = (allowed = true, now = 1_000_000) => ({ local: store(), session: store(), allowed, now });
 const cfg = (over = {}) => ({ key: 'popups-test', trigger: 'delay', frequency: 'session', days: 7, ...over });
+
+test('isSeen: false for a dialog hidden by CSS', () => {
+  const win = (visibility) => ({ getComputedStyle: () => ({ visibility }) });
+  const dialog = (boxes) => ({ getClientRects: () => ({ length: boxes }) });
+  assert.equal(isSeen(dialog(1), win('visible')), true);
+  assert.equal(isSeen(dialog(0), win('visible')), false);
+  assert.equal(isSeen(dialog(1), win('hidden')), false);
+});
 
 test('storageAllowed: no consent manager means allowed', () => {
   assert.equal(storageAllowed(undefined), true);
