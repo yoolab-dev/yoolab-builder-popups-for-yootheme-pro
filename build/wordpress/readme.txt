@@ -72,6 +72,10 @@ Delete the older copy only while the new one is active. Otherwise the Site-wide 
 
 == Changelog ==
 
+= 0.10.3 =
+* Security: a site-wide popup chosen for certain pages, addresses, content types, categories or tags also appeared on the password form of a protected page and at the address of a private or draft one. It now waits until the visitor may read the page. Purge the page cache after updating.
+* Fixed: a popup hidden by a visibility class, the site's own style or an ad blocker no longer blocks the page.
+
 = 0.10.2 =
 * Security: the text of a popup placed inside a page and limited to some visitors or by an end date could be read by anyone through the REST API, feeds, excerpts and WooCommerce's product API. It is now left out. Open each page with such a popup in the builder, save it again, then purge the page cache.
 * Security: a popup shown only on a private or draft page also appeared on the "not found" answer at that page's address.
