@@ -263,6 +263,10 @@ final class PopupSettings
             }
         }
 
+        if ($page?->locked === true && $this->choosesPlaces()) {
+            return false;
+        }
+
         if ($menuItem !== null) {
             if (in_array($menuItem, $this->menuHide, true)) {
                 return false;
@@ -278,6 +282,16 @@ final class PopupSettings
         }
 
         return $this->showsLocation($path, $page?->id);
+    }
+
+    /**
+     * Whether a "Show" rule ties the popup to certain places. Its text belongs to them, so it stays
+     * out of a page the visitor is refused (Page::$locked).
+     */
+    private function choosesPlaces(): bool
+    {
+        return $this->pagesShow !== [] || $this->menuShow !== [] || $this->typesShow !== [] || $this->termsShow !== []
+            || ($this->urls->hasShow() && !$this->urls->showsEverywhere());
     }
 
     /**

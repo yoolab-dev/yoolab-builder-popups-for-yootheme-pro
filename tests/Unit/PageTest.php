@@ -25,6 +25,11 @@ namespace YoolabPopups {
         return $GLOBALS['popupsQuery']['singular'];
     }
 
+    function post_password_required(?object $post = null): bool
+    {
+        return $GLOBALS['popupsQuery']['password'];
+    }
+
     function is_home(): bool
     {
         return $GLOBALS['popupsQuery']['home'];
@@ -56,9 +61,9 @@ namespace YoolabPopups {
 namespace {
     use YoolabPopups\Page;
 
-    function popupsPage(bool $singular = false, bool $home = false): Page
+    function popupsPage(bool $singular = false, bool $home = false, bool $password = false): Page
     {
-        $GLOBALS['popupsQuery'] = ['object' => new \WP_Post(7), 'singular' => $singular, 'home' => $home];
+        $GLOBALS['popupsQuery'] = ['object' => new \WP_Post(7), 'singular' => $singular, 'home' => $home, 'password' => $password];
 
         return (new \ReflectionMethod(Page::class, 'wordpress'))->invoke(null);
     }
@@ -74,5 +79,22 @@ namespace {
             ->and(popupsPage(singular: true)->type)->toBe('page')
             ->and(popupsPage(home: true)->id)->toBe(7)
             ->and(popupsPage(home: true)->type)->toBeNull();
+    });
+
+    it('WordPress: a page the visitor is refused is locked', function () {
+        expect(popupsPage()->locked)->toBeTrue()
+            ->and(popupsPage(singular: true, password: true)->locked)->toBeTrue()
+            ->and(popupsPage(singular: true)->locked)->toBeFalse()
+            ->and(popupsPage(home: true)->locked)->toBeFalse();
+    });
+
+    it('Joomla: an error status means the page is refused', function () {
+        $refused = new \ReflectionMethod(Page::class, 'refused');
+
+        expect($refused->invoke(null, [['name' => 'status', 'value' => '403']]))->toBeTrue()
+            ->and($refused->invoke(null, [['name' => 'Status', 'value' => '503 Service Temporarily Unavailable']]))->toBeTrue()
+            ->and($refused->invoke(null, [['name' => 'status', 'value' => '200']]))->toBeFalse()
+            ->and($refused->invoke(null, [['name' => 'Content-Length', 'value' => '403']]))->toBeFalse()
+            ->and($refused->invoke(null, []))->toBeFalse();
     });
 }

@@ -42,6 +42,12 @@ final class UrlRules
         return $this->show !== [];
     }
 
+    /** A "show on" pattern that matches every address ("*", "/*"). */
+    public function showsEverywhere(): bool
+    {
+        return array_intersect($this->show, ['/*', '/**']) !== [];
+    }
+
     /** A "hide on" pattern matches the path. */
     public function hides(string $path): bool
     {

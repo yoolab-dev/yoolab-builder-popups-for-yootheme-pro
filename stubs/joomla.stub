@@ -113,6 +113,8 @@ namespace Joomla\CMS\Application {
         public function getIdentity(): ?\Joomla\CMS\User\User {}
         public function getBody(bool $asArray = false): string {}
         public function setBody(string $content): static {}
+        /** @return list<array{name: string, value: string}> */
+        public function getHeaders(): array {}
         public function redirect(string $url, int $status = 303): never {}
         public function enqueueMessage(string $msg, string $type = 'message'): void {}
     }
