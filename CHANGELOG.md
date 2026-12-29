@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.10.3] - 2026-12-29
+
+### Security
+
+- The text of a **site-wide** popup chosen for certain places (pages, addresses, menu items, content types,
+  categories or tags) was also sent when the site refused that place to the visitor: on the password form of a
+  password-protected WordPress page, at the address of a private or draft one, and on Joomla's "not
+  authorised" and offline pages. Such a popup now waits until the visitor may read the page. Popups for every
+  page still show there. **What to do:** purge the page cache after updating. If you used such a popup to help
+  visitors with the password, put that text on the page's own form or in a popup for every page.
+
+### Fixed
+
+- A modal popup hidden by CSS (a visibility class such as `uk-hidden@m` on the popup, the site's own style or
+  an ad blocker) still opened without being seen: the page no longer took clicks or scrolled until Esc was
+  pressed, which a phone has not. It now closes at once, also when it gets hidden later, and does not count as
+  shown.
+
 ## [0.10.2] - 2026-12-28
 
 ### Security

@@ -3,7 +3,7 @@
 Popups whose content is a **YOOtheme Pro builder layout**, shown in a native `<dialog>` with
 triggers, frequency caps and accessible defaults. Open source (MIT).
 
-- **Status:** 0.10.2 ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0.60+, PHP 8.3+.
+- **Status:** 0.10.3 ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0.60+, PHP 8.3+.
 - **Licence:** MIT; the Joomla package is distributed under GPL-2.0-or-later (required by the Joomla Extensions Directory). YOOtheme Pro is not included; see `NOTICE`.
 - **Feasibility spike:** [`spike/README.md`](spike/README.md)
 
@@ -127,8 +127,9 @@ plugins may read the page's stored text directly, and nothing is filtered while 
 
 So for text that must stay private, put the popup in **Site-wide popups** and choose its page in the Rules
 tab. Its text is stored in a private page (WordPress) or an unpublished article (Joomla), which visitors
-cannot open, and is sent only to visitors who pass the visitor, role, page and end date rules. Leave that
-page private and that article unpublished. Start date, days and hours, devices, countries and traffic
+cannot open, and is sent only to visitors who pass the visitor, role, page and end date rules. A popup
+chosen for certain places also waits until the visitor may read the page (its password, its access level).
+Leave that page private and that article unpublished. Start date, days and hours, devices, countries and traffic
 source are checked in the browser: they never keep text private.
 
 ## Markup contract (for themes and integrations)

@@ -452,6 +452,40 @@ async (page) => {
 
   // --- site-wide popups (M2): URL rules on the server, device and schedule in the browser ---------
   const templates = () => page.evaluate(() => [...document.querySelectorAll('template[data-popups]')].map((t) => t.dataset.popups).sort());
+  // A page the visitor is refused: a popup chosen for it must not be in the answer.
+  if (!isStatic) {
+    const slug = urls ? 'denied' : 'locked';
+    const answer = await page.goto(url(slug));
+    const text = await answer.text();
+    const found = text.match(/E2E-(LOCKED|DENIED)-\w+/g) ?? [];
+    check(`site: a ${slug} page holds no popup chosen for it`, answer.status() === (urls ? 403 : 200) && (urls || text.includes('post-password-form')) && !found.length, `HTTP ${answer.status()}, ${found.join(',') || 'absent'}`);
+    if (!urls) {
+      await page.fill('.post-password-form input[name="post_password"]', 'e2e');
+      await Promise.all([page.waitForLoadState('load'), page.click('.post-password-form [type="submit"]')]);
+      await page.goto(url(slug));
+      check('site: with the password, the page shows its popups', JSON.stringify((await templates()).filter((k) => k.startsWith('popups-locked'))) === JSON.stringify(['popups-locked-address', 'popups-locked-page']), (await templates()).join(','));
+    }
+  }
+
+  // --- a modal hidden by CSS must not block the page ---------------------------------------------
+  await fresh('unseen');
+  await page.waitForTimeout(800);
+  const state = () => page.evaluate(() => ({ open: document.querySelectorAll('dialog[open]').length, overflow: getComputedStyle(document.documentElement).overflowY, cap: sessionStorage.getItem('popups-unseen') }));
+  let seen = await state();
+  check('unseen: a popup hidden by a class does not stay open', seen.open === 0 && seen.overflow !== 'hidden', JSON.stringify(seen));
+  check('unseen: it is not counted as shown', seen.cap === null, String(seen.cap));
+  await page.click('.page-button', { timeout: 2000 }).catch(() => {});
+  check('unseen: the page behind takes clicks', await page.evaluate(() => document.querySelector('.page-button').textContent === 'pressed'));
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 800, height: 700 });
+  await page.evaluate(() => BuilderPopups.open('resized'));
+  check('unseen: a popup hidden from 960px on opens below it', await waitOpen('Resized', 2000));
+  await page.setViewportSize({ width: 1200, height: 700 });
+  await page.waitForTimeout(400);
+  seen = await state();
+  check('unseen: it closes when the window grows past that', seen.open === 0 && seen.overflow !== 'hidden', JSON.stringify(seen));
+  if (viewport) await page.setViewportSize(viewport);
+
   // A popup picked for a private or scheduled page: its address answers 404, without the popup's text.
   for (const slug of urls || isStatic ? [] : ['private', 'scheduled']) {
     const answer = await page.goto(url(slug));

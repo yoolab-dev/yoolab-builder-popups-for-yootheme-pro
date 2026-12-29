@@ -216,6 +216,14 @@ $scenarios = [
     ],
     'menu' => [$host], // layout set below, once the menu item id is known
     'menu-other' => [$host], // same popups, reached without that menu item
+    // Hidden by a UIkit class: an open modal nobody sees must not block the page. "resized" is hidden
+    // only from 960px on.
+    'unseen' => [$host,
+        $html('<button type="button" class="page-button" onclick="this.textContent = \'pressed\'">Page button</button>'),
+        $popup(['title' => 'Unseen', 'popup_key' => 'unseen', 'trigger' => 'load', 'frequency' => 'session', 'class' => 'uk-hidden'], [$headline('E2E-UNSEEN')]),
+        $popup(['title' => 'Resized', 'popup_key' => 'resized', 'trigger' => 'click', 'selector' => '.none', 'class' => 'uk-hidden@m'], [$headline('E2E-RESIZED')]),
+    ],
+    'denied' => [$host], // for registered users only, set below
     'site-a' => [$host],
     'site-b' => [$host],
 ];
@@ -231,6 +239,7 @@ $siteWide = $layout([
     $popup(['title' => 'Site expired', 'popup_key' => 'site-expired', 'end' => '2020-01-01 00:00'] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-EXPIRED')]),
     $popup(['title' => 'Site future', 'popup_key' => 'site-future', 'start' => '2099-01-01 00:00'] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-FUTURE')]),
     $popup(['title' => 'Site hidden', 'popup_key' => 'site-hidden', 'hide_on' => '*/popups-e2e-site-b*'] + $only('popups-e2e-site-'), [$headline('E2E-SITE-HIDDEN')]),
+    $popup(['title' => 'Denied address', 'popup_key' => 'denied-address'] + $only('popups-e2e-denied'), [$headline('E2E-DENIED-ADDRESS')]),
     // Content rules evaluated for the page being viewed, not for the Site-wide article.
     $popup(['title' => 'Site type', 'trigger' => 'click', 'popup_key' => 'site-type', 'types_show' => 'article'] + $only('popups-e2e-site-a'), [$headline('E2E-SITE-TYPE')]),
     $popup(['title' => 'Site type no', 'trigger' => 'click', 'popup_key' => 'site-type-no', 'types_show' => 'category'] + $only('popups-e2e-site-a'), [$headline('E2E-SITE-TYPE-NO')]),
@@ -265,6 +274,9 @@ foreach ($scenarios as $slug => $elements) {
     // SEF URL without a menu item (sef on, rewrite off in the sandbox); resolved by alias.
     $urls[$slug] = "/index.php/component/content/article/{$alias}?catid=2";
 }
+
+// Access level "Registered": Joomla answers a visitor with status 403 on a normal page.
+$db->query("UPDATE {$p}content SET access = 2 WHERE alias = 'popups-e2e-denied'");
 
 // The plugin finds its article by the id saved in its params (`site_article`), not by alias:
 // write into that article (its id survives, like the backup taken around the run expects); with

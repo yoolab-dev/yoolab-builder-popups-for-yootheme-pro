@@ -414,6 +414,13 @@ export const sourceAllowed = (cfg, source) => {
 
 const EXIT_MIN_MS = 2000; // ignore exit intent in the first seconds (pointer passing over the tab bar)
 
+/**
+ * Can the visitor see the open dialog? A UIkit class on the popup ("uk-hidden@m"), the site's own CSS or
+ * an ad blocker may hide it. An open modal nobody sees still blocks every click and the scrolling.
+ */
+export const isSeen = (dialog, win = window) =>
+  dialog.getClientRects().length > 0 && win.getComputedStyle(dialog).visibility !== 'hidden';
+
 const isBackdropClick = (dialog, event) => {
   if (event.target !== dialog) return false;
   const r = dialog.getBoundingClientRect();
@@ -498,19 +505,23 @@ function start() {
       popup.shown = false;
       popup.leaving = null; // closed without "Continue": the visitor stays
       popup.stopTimer?.();
+      popup.observer?.disconnect();
       pauseMedia(dialog);
-      remember(popup.cfg, env());
+      // Never seen (hidden by CSS): no cap, no events, no next popup in the chain.
+      const unseen = popup.unseen;
+      popup.unseen = false;
+      if (!unseen) remember(popup.cfg, env());
       // Non-modal popups: give focus back only when it was inside the popup. The visitor may have
       // moved on (typing in another field) since it appeared.
       const hadFocus = popup.shownModal || dialog.contains(document.activeElement);
       const reason = closeReasons.get(dialog) ?? 'other';
       closeReasons.delete(dialog);
-      emit('close', popup, { reason, trigger: lastTrigger.get(popup.cfg.key) ?? '', converted: Boolean(popup.converted) });
+      if (!unseen) emit('close', popup, { reason, trigger: lastTrigger.get(popup.cfg.key) ?? '', converted: Boolean(popup.converted) });
       if (hadFocus && popup.opener?.isConnected) popup.opener.focus();
       popup.opener = null;
       // "Then open": the next popup opens at once, ahead of the queue (it continues this one).
       const { chain, chainOn } = popup.cfg;
-      const chained = chain && (chainOn !== 'convert' || popup.converted) ? byKey.get(chain) : null;
+      const chained = chain && !unseen && (chainOn !== 'convert' || popup.converted) ? byKey.get(chain) : null;
       const next = chained && chained !== popup && chained.template.isConnected ? { popup: chained, trigger: 'chain' } : null;
       popup.converted = false;
       if (current === popup) {
@@ -623,6 +634,18 @@ function start() {
       dialog.show();
       if (previous instanceof HTMLElement && previous !== document.body) previous.focus({ preventScroll: true });
       else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    }
+    if (modal) {
+      // Hidden by CSS: close it at once, or the page behind it stays dead. The same when it gets hidden
+      // later (the window is resized past a UIkit breakpoint).
+      if (!isSeen(dialog)) {
+        popup.unseen = true;
+        modalsShown--;
+        dialog.close();
+        return;
+      }
+      popup.observer = new ResizeObserver(() => dialog.open && !isSeen(dialog) && shut(dialog, 'other'));
+      popup.observer.observe(dialog);
     }
     if (popup.cfg.autoClose > 0 && !popup.cfg.preview) popup.stopTimer = autoClose(dialog, popup.cfg.autoClose);
     emit('open', popup, { trigger });

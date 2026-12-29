@@ -19,12 +19,15 @@ final class Page
      *                              WordPress `taxonomy:slug`, Joomla `category:<id>` / `tag:<id>`
      * @param string|null  $language lower-case, `_`-separated (`pt_br`, `en`)
      * @param int|null     $id       WordPress: the post or page being shown (single views only)
+     * @param bool         $locked   the CMS refuses this page to the visitor (password form, private,
+     *                              no access): a popup chosen for certain places stays out of it
      */
     public function __construct(
         public readonly ?string $type = null,
         public readonly array $terms = [],
         public readonly ?string $language = null,
         public readonly ?int $id = null,
+        public readonly bool $locked = false,
     ) {}
 
     private static ?self $current = null;
@@ -70,8 +73,11 @@ final class Page
         $type = null;
         $terms = [];
         $id = null;
+        $locked = false;
 
         if ($object instanceof \WP_Post && is_singular()) {
+            // The password form: the visitor has not seen the page yet.
+            $locked = post_password_required($object);
             $type = $object->post_type;
             $id = $object->ID;
             $found = wp_get_post_terms($object->ID, get_object_taxonomies($object->post_type));
@@ -83,9 +89,11 @@ final class Page
         } elseif ($object instanceof \WP_Post && is_home()) {
             // The posts page ("Blog", `page_for_posts`) is a page but not a singular view: it can
             // be picked in "Show/Hide on pages", so it needs its id; its type and terms would
-            // describe the page, not the list of posts, so they stay empty. Any other post here is
-            // the 404 of a private or draft page: WordPress keeps it as the queried object.
+            // describe the page, not the list of posts, so they stay empty.
             $id = $object->ID;
+        } elseif ($object instanceof \WP_Post) {
+            // The 404 of a private or draft page: WordPress keeps it as the queried object.
+            $locked = true;
         } elseif ($object instanceof \WP_Term) {
             $terms = [$object->slug, "{$object->taxonomy}:{$object->slug}"];
         }
@@ -98,7 +106,7 @@ final class Page
             default => get_locale(),
         };
 
-        return new self($type, self::lower($terms), self::normaliseLanguage($language), $id);
+        return new self($type, self::lower($terms), self::normaliseLanguage($language), $id, $locked);
     }
 
     private static function joomla(): self
@@ -114,9 +122,10 @@ final class Page
         $view = $input->getCmd('view');
         $id = $input->getInt('id');
         $language = self::normaliseLanguage($app->getLanguage()->getTag());
+        $locked = self::refused($app->getHeaders());
 
         if ($option !== 'com_content') {
-            return new self(str_starts_with($option, 'com_') ? substr($option, 4) : null, [], $language);
+            return new self(str_starts_with($option, 'com_') ? substr($option, 4) : null, [], $language, locked: $locked);
         }
 
         $db = \Joomla\CMS\Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);
@@ -150,7 +159,24 @@ final class Page
             $terms = self::idsAndAliases($db->setQuery($query)->loadObjectList(), 'category');
         }
 
-        return new self($view !== '' ? $view : null, self::lower($terms), $language);
+        return new self($view !== '' ? $view : null, self::lower($terms), $language, locked: $locked);
+    }
+
+    /**
+     * Joomla answers an article the visitor may not read, and every page of a site that is offline,
+     * with a normal page and an error status.
+     *
+     * @param array<int, array{name: string, value: string}> $headers
+     */
+    private static function refused(array $headers): bool
+    {
+        foreach ($headers as $header) {
+            if (strtolower($header['name']) === 'status' && (int) $header['value'] >= 400) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

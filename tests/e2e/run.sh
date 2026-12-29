@@ -43,8 +43,8 @@ POPUPS_E2E_BASE="$base" node -e '
   fs.writeFileSync(dst, out);
 ' "$root/tests/e2e/$suite.e2e.js" "$code"
 
-taskset -c 0-7 "$cli" -s="$session" open about:blank >/dev/null
-taskset -c 0-7 "$cli" -s="$session" --raw run-code --filename="$code" >"$out"
+"$cli" -s="$session" open about:blank >/dev/null
+"$cli" -s="$session" --raw run-code --filename="$code" >"$out"
 
 # shellcheck disable=SC2016 # the ${...} below is JavaScript, not shell
 node -e '

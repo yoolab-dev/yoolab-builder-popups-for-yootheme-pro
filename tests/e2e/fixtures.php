@@ -287,6 +287,13 @@ $pages['audience'] = $upsert('popups-e2e-audience', 'Popups e2e Audience', $page
 
 // --- 0.3 (same scenarios as joomla-fixtures.php) ------------------------------------------------
 $scenarios03 = [
+    // Hidden by a UIkit class: an open modal nobody sees must not block the page. "resized" is hidden
+    // only from 960px on.
+    'unseen' => [$host,
+        $html('<button type="button" class="page-button" onclick="this.textContent = \'pressed\'">Page button</button>'),
+        $popup(['title' => 'Unseen', 'popup_key' => 'unseen', 'trigger' => 'load', 'frequency' => 'session', 'class' => 'uk-hidden'], [$headline('E2E-UNSEEN')]),
+        $popup(['title' => 'Resized', 'popup_key' => 'resized', 'trigger' => 'click', 'selector' => '.none', 'class' => 'uk-hidden@m'], [$headline('E2E-RESIZED')]),
+    ],
     // 0.3: any link to #key (a YOOtheme Button element, a uk-scroll menu-style link, a full URL of
     // this page), and page#key on arrival. Tall spacer: uk-scroll must not jump to the top.
     'links' => [$host,
@@ -329,6 +336,10 @@ $pages['scheduled'] = $upsert('popups-e2e-scheduled', 'Popups e2e Scheduled', $p
 $nextYear = gmdate('Y-m-d H:i:s', time() + YEAR_IN_SECONDS);
 wp_update_post(['ID' => $pages['scheduled'], 'post_status' => 'future', 'edit_date' => true, 'post_date' => $nextYear, 'post_date_gmt' => $nextYear]);
 
+// A password-protected page: the visitor gets the password form until the password ("e2e") is typed.
+$pages['locked'] = $upsert('popups-e2e-locked', 'Popups e2e Locked', $page([$host]));
+wp_update_post(['ID' => $pages['locked'], 'post_password' => 'e2e']);
+
 // Filled and saved by the picker suite through the builder: what a save writes into the page.
 $pages['restricted'] = $upsert('popups-e2e-restricted', 'Popups e2e Restricted text', 'Empty until the picker suite saves it.');
 
@@ -347,6 +358,8 @@ wp_update_post([
         $popup(['title' => 'Site future', 'popup_key' => 'site-future', 'start' => '2099-01-01 00:00'] + $only('popups-e2e-site-b'), [$headline('E2E-SITE-FUTURE')]),
         $popup(['title' => 'Site hidden', 'popup_key' => 'site-hidden', 'hide_on' => '/popups-e2e-site-b*'] + $only('popups-e2e-site-'), [$headline('E2E-SITE-HIDDEN')]),
         $popup(['title' => 'Not public yet', 'popup_key' => 'not-public', 'trigger' => 'load', 'pages_show' => [$pages['private'], $pages['scheduled']]], [$headline('E2E-NOT-PUBLIC')]),
+        $popup(['title' => 'Locked page', 'popup_key' => 'locked-page', 'trigger' => 'load', 'pages_show' => [$pages['locked']]], [$headline('E2E-LOCKED-PAGE')]),
+        $popup(['title' => 'Locked address', 'popup_key' => 'locked-address'] + $only('popups-e2e-locked'), [$headline('E2E-LOCKED-ADDRESS')]),
         // Content rules evaluated for the page being viewed, not for the Site-wide page.
         $popup(['title' => 'Site type', 'trigger' => 'click', 'popup_key' => 'site-type', 'types_show' => 'page'] + $only('popups-e2e-site-a'), [$headline('E2E-SITE-TYPE')]),
         $popup(['title' => 'Site type no', 'trigger' => 'click', 'popup_key' => 'site-type-no', 'types_show' => 'post'] + $only('popups-e2e-site-a'), [$headline('E2E-SITE-TYPE-NO')]),

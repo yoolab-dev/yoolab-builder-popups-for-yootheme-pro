@@ -72,6 +72,7 @@ function wp_update_post(array $postarr, bool $wp_error = false): int|WP_Error {}
 function is_wp_error(mixed $thing): bool {}
 function get_queried_object(): object|null {}
 function is_home(): bool {}
+function post_password_required(int|WP_Post|null $post = null): bool {}
 /** @param string|list<string> $post_types */
 function is_singular(string|array $post_types = ''): bool {}
 /**

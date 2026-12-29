@@ -217,6 +217,22 @@ it('passes priority and skip-if-shown to the browser, clamped and without changi
         ->toBe(PopupSettings::fromProps(['title' => 'A'])->key);
 });
 
+it('keeps a popup chosen for certain places out of a page the visitor is refused', function () {
+    $locked = new YoolabPopups\Page('page', ['category:news'], 'en', 7, true);
+    $open = new YoolabPopups\Page('page', ['category:news'], 'en', 7);
+    $at = static fn(array $props, YoolabPopups\Page $page): bool => PopupSettings::fromProps($props)->renderableAt('/secret/', 0, menuItem: 5, page: $page);
+
+    foreach ([['pages_show' => ['7']], ['types_show' => 'page'], ['terms_show' => 'category:news'], ['menu_show' => ['5']], ['show_on' => '/secret'], ['show_on' => '/sec*']] as $rule) {
+        expect($at($rule, $open))->toBeTrue()->and($at($rule, $locked))->toBeFalse();
+    }
+
+    // For every page: nothing there belongs to the refused one.
+    foreach ([[], ['show_on' => '*'], ['show_on' => "/a\n/*"], ['hide_on' => '/other'], ['languages' => 'en']] as $rule) {
+        expect($at($rule, $locked))->toBeTrue();
+    }
+    expect($at(['pages_hide' => ['7']], $locked))->toBeFalse();
+});
+
 it('applies content type, category/tag and language rules on the server', function () {
     $post = new YoolabPopups\Page('post', ['news', 'black-friday'], 'pt_br');
     $at = static fn(array $props, ?YoolabPopups\Page $page): bool => PopupSettings::fromProps($props)->renderableAt('/x', 0, page: $page);

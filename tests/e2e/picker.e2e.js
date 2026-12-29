@@ -331,10 +331,16 @@ async (page) => {
   }
   const copyButton = page.frameLocator('iframe').first().locator('[data-popups-copy]').first();
   if (pageId !== null && (await copyButton.waitFor({ timeout: 20000 }).then(() => true, () => false))) {
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.replace(/\/+$/, '') });
+    // Only Chromium lets a test read the clipboard. Elsewhere: what the browser accepted to write.
+    const readable = await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.replace(/\/+$/, '') }).then(() => true, () => false);
+    await copyButton.evaluate(() => {
+      const write = navigator.clipboard.writeText.bind(navigator.clipboard);
+      navigator.clipboard.writeText = (text) => write(text).then(() => { window.copiedByTest = text; });
+    });
     const link = await page.frameLocator('iframe').first().locator('code.popups-preview__link').first().textContent();
     await copyButton.click();
-    const copied = await copyButton.evaluate(() => navigator.clipboard.readText()).catch((e) => `error: ${e.message}`);
+    await page.waitForTimeout(500);
+    const copied = await copyButton.evaluate((el, read) => read ? navigator.clipboard.readText() : window.copiedByTest, readable).catch((e) => `error: ${e.message}`);
     check('card: "Copy link" puts the card link on the clipboard', copied === link && /^#popups-/.test(link ?? ''), `${copied} vs ${link}`);
     check('card: the button says it copied', (await copyButton.textContent())?.trim() !== '' && (await copyButton.getAttribute('data-popups-copied')) === (await copyButton.textContent())?.trim());
   } else {
