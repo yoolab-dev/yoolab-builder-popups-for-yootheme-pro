@@ -3,7 +3,7 @@ Contributors: lucascouts
 Tags: popup, modal, yootheme, exit intent, accessibility
 Requires at least: 6.4
 Tested up to: 7.2
-Requires PHP: 8.3
+Requires PHP: 8.4
 Stable tag: {{VERSION}}
 License: MIT
 License URI: https://opensource.org/license/mit
@@ -37,7 +37,7 @@ Source code, issue tracker and Joomla package: https://github.com/yoolab-dev/yoo
 
 = Privacy =
 
-The plugin sets no cookies and connects to no external service.
+The plugin sets no cookies. The copy from WordPress.org contacts no external service; the copy from GitHub asks github.com for new versions, without sending your site's address.
 
 * **Browser storage.** To respect frequency caps, the visitor's browser remembers which popups were shown (`localStorage` or `sessionStorage`, names starting with `popups`). With a supported consent banner, it is kept beyond the visit only with consent.
 * **Analytics (off by default, per popup).** When you turn it on, the open, close and convert events of that popup are handed to the analytics tool your site already loads (Google Tag Manager / gtag, Matomo, Plausible or Umami). The plugin loads no analytics script itself.
@@ -71,6 +71,12 @@ Versions up to 0.9.1 installed into `wp-content/plugins/popups`. This one uses t
 Delete the older copy only while the new one is active. Otherwise the Site-wide popups page goes to the trash; restore it from there.
 
 == Changelog ==
+
+= 0.11.0 =
+* Changed: PHP 8.4 or newer is required.
+* Changed: a popup whose rules cannot be checked after a fault, also one in the site's own code, is not shown.
+* Fixed: after an interrupted update or a fault in a popup, the page is shown without the popup instead of an error.
+* Added (copy from GitHub): the Plugins screen shows new releases.
 
 = 0.10.3 =
 * Security: a site-wide popup chosen for certain pages, addresses, content types, categories or tags also appeared on the password form of a protected page and at the address of a private or draft one. It now waits until the visitor may read the page. Purge the page cache after updating.

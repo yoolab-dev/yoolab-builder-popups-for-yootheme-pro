@@ -3,11 +3,11 @@
 Popups whose content is a **YOOtheme Pro builder layout**, shown in a native `<dialog>` with
 triggers, frequency caps and accessible defaults. Open source (MIT).
 
-- **Status:** 0.10.3 ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0.60+, PHP 8.3+.
+- **Status:** 0.11.0 ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0.60+, PHP 8.4+.
 - **Licence:** MIT; the Joomla package is distributed under GPL-2.0-or-later (required by the Joomla Extensions Directory). YOOtheme Pro is not included; see `NOTICE`.
 - **Feasibility spike:** [`spike/README.md`](spike/README.md)
 
-## Status — 0.10: WordPress and Joomla (inline element, site-wide popups, triggers, layouts, rules picked from lists, weekly schedule, chained popups, analytics, A/B tests, developer API and events, consent banners, external link warning, five languages plus site translations)
+## Status — 0.11: WordPress and Joomla (inline element, site-wide popups, triggers, layouts, rules picked from lists, weekly schedule, chained popups, analytics, A/B tests, developer API and events, consent banners, external link warning, five languages plus site translations)
 
 | Works | Not yet |
 |---|---|
@@ -48,7 +48,7 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 ## Before pushing
 
 ```bash
-composer check                 # Pint, PHPStan level 8, Pest, Node tests
+composer check                 # Pint, PHPStan level 10, JavaScript types, Pest, Node tests
 opengrep scan --config p/php --config p/javascript --config p/secrets \
   --exclude vendor --exclude dist --exclude spike modules tests bin build
 ```
@@ -82,12 +82,12 @@ spike/                       throwaway spike, kept for reference (not packaged)
 
 ## Develop
 
-Requires PHP ≥ 8.3, Composer and Node ≥ 22.
+Requires PHP ≥ 8.4, Composer and Node ≥ 22.
 
 ```bash
-composer install
-composer check               # pint --test, phpstan (level 8), pest, node --test
-bin/build.sh all 0.1.0       # dist/yoolab-builder-popups-for-yootheme-pro-{wordpress,joomla}-0.1.0.zip
+composer install && npm ci
+composer check               # pint --test, phpstan (level 10), tsc, pest, node --test
+bin/build.sh all 0.11.0      # dist/yoolab-builder-popups-for-yootheme-pro-{wordpress,joomla}-0.11.0.zip
 tests/e2e/run.sh             # needs the sandbox, see tests/e2e/README.md
 ```
 
@@ -104,12 +104,26 @@ deactivate the older one and delete it: your popups are kept. If you delete the 
 one is inactive, the Site-wide popups page goes to the trash; restore it from there. Joomla updates in
 place, and shows later versions in System → Update → Extensions.
 
-Requires **YOOtheme Pro 5.0.60 or newer**, PHP 8.3 or newer, and WordPress 6.4 or Joomla 5 or newer.
+Requires **YOOtheme Pro 5.0.60 or newer**, PHP 8.4 or newer, and WordPress 6.4 or Joomla 5 or newer.
 YOOtheme Pro 5.0.59 and older have a critical security hole of their own (CVE-2026-154967: anyone
 can run code on the server), so update it first. The plugin does not block older versions, but it is
 no longer tested on them.
 
 To build from source instead: `bin/build.sh all <version>` writes both zips to `dist/`.
+
+## Updates
+
+New releases show up where the CMS lists updates. For that, the site asks this repository on GitHub for a small file with
+the newest version. GitHub sees the server's IP address, as with any request; on WordPress the site's address is not sent.
+The downloaded zip must match the checksum in that file. Versions up to 0.10.3 for WordPress do not look for updates: install
+the next one by hand, once. WordPress in a network (multisite): activate the plugin for the network, or the network admin
+sees no notice.
+
+## If something breaks
+
+After a fault (a file lost in an interrupted update, a developer's hook that throws) the page is shown without the popup.
+A popup whose rules cannot be checked is left out, because it may be meant for some visitors only. The PHP error log says
+why, in a line that starts with `popups`; installing the plugin again usually repairs it.
 
 ## Text that must stay private
 

@@ -20,7 +20,12 @@ Only the latest release gets security fixes. Update before you report, if you ca
 - **Cookies and storage:** the plugin sets no cookies. Frequency caps use Web Storage, and only
   persistent storage when the site's consent tool (YOOtheme, Complianz, CookieYes or the site's own)
   allows the "functional" category.
-- **Requests:** the plugin calls no third party. Two browser-side exceptions, both opt-in per popup:
+- **Fail closed:** after a fault, or with a file missing or damaged, popups are left out, and so is every stored layout that
+  holds a popup. Not covered: the plugin switched off, or its main file lost.
+- **Updates:** version, checksum and zip all come from this repository's releases over HTTPS. The checksum catches a
+  damaged or swapped file, not a takeover of the repository itself. On WordPress the update file can only name a version:
+  the plugin builds the download address, and it always points here. The WordPress.org build has no update checker.
+- **Requests:** apart from the update check, the plugin calls no third party. Two browser-side exceptions, both opt-in per popup:
   - a country rule fetches the site's own `/cdn-cgi/trace` (same origin, Cloudflare), once per
     session, unless an edge-injected `<meta name="popups-country">` is present;
   - the "Analytics" option forwards open/close/convert (popup key and trigger only, no visitor
