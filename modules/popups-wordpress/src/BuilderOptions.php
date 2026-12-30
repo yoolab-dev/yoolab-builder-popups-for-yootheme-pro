@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace YoolabPopups\WordPress;
 
 use YoolabPopups\OptionSearch;
+use YoolabPopups\Typed;
 use YOOtheme\Http\Request;
 use YOOtheme\Http\Response;
 
@@ -191,7 +192,7 @@ final class BuilderOptions
             $options = [];
             foreach ($wpml as $language) {
                 if (is_array($language) && isset($language['code'])) {
-                    $options[] = ['text' => (string) ($language['native_name'] ?? $language['code']), 'value' => (string) $language['code']];
+                    $options[] = ['text' => Typed::string($language['native_name'] ?? $language['code']), 'value' => Typed::string($language['code'])];
                 }
             }
 

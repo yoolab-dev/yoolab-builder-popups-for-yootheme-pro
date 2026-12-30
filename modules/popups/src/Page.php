@@ -102,7 +102,7 @@ final class Page
         $language = match (true) {
             function_exists('pll_current_language') => (string) pll_current_language('locale'),
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML's hook
-            has_filter('wpml_current_language') !== false => (string) apply_filters('wpml_current_language', null),
+            has_filter('wpml_current_language') !== false => Typed::string(apply_filters('wpml_current_language', null)),
             default => get_locale(),
         };
 
@@ -190,9 +190,9 @@ final class Page
     {
         $out = [];
         foreach ($rows as $row) {
-            $id = (string) ($row->id ?? '');
+            $id = Typed::string($row->id ?? '');
             $out[] = $id;
-            $out[] = (string) ($row->alias ?? '');
+            $out[] = Typed::string($row->alias ?? '');
             $out[] = $id !== '' ? "{$kind}:{$id}" : '';
         }
 
@@ -205,6 +205,6 @@ final class Page
      */
     private static function lower(array $values): array
     {
-        return array_values(array_unique(array_map(static fn(mixed $v): string => strtolower((string) $v), $values)));
+        return array_values(array_unique(array_map(static fn(mixed $v): string => strtolower(Typed::string($v)), $values)));
     }
 }

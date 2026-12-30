@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YoolabPopups\WordPress;
 
+use YoolabPopups\Contained;
 use YoolabPopups\SiteLayout;
 use YOOtheme\Builder;
 use YOOtheme\Config;
@@ -23,6 +24,12 @@ final class RenderSitePopups
     ) {}
 
     public function handle(): void
+    {
+        // A fault costs the popups, not the page.
+        echo Contained::html('site popups', $this->print(...)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML of YOOtheme's builder; our template escapes its own fields
+    }
+
+    private function print(): void
     {
         if (is_admin() || is_feed() || $this->config->get('app.isCustomizer')) {
             return;
@@ -48,7 +55,8 @@ final class RenderSitePopups
         }
 
         foreach (SiteLayout::popups($layout) as $popup) {
-            echo $this->builder->render($popup, $params); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML of YOOtheme's builder; our template escapes its own fields
+            // Each on its own: a broken one does not take the others with it.
+            echo Contained::html('site popup', fn(): ?string => $this->builder->render($popup, $params)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- as above
         }
     }
 }

@@ -57,7 +57,7 @@ final class Visitor
                 ->whereIn($db->quoteName('id'), $ids);
 
             foreach ($db->setQuery($query)->loadColumn() as $title) {
-                $roles[] = (string) $title;
+                $roles[] = Typed::string($title);
             }
         }
 

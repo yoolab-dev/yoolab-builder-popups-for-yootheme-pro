@@ -20,8 +20,10 @@ final class CustomizerAssets
 
     public function handle(): void
     {
-        if ($this->config->get('app.isCustomizer')) {
-            Assets::register($this->metadata, Path::get('../assets', __DIR__));
-        }
+        Guard::run('customizer', function (): void {
+            if ($this->config->get('app.isCustomizer')) {
+                Assets::register($this->metadata, Path::get('../assets', __DIR__));
+            }
+        });
     }
 }

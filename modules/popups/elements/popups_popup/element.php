@@ -6,10 +6,12 @@ namespace YOOtheme;
 
 use YoolabPopups\Assets;
 use YoolabPopups\Gate;
+use YoolabPopups\Guard;
 use YoolabPopups\Nesting;
 use YoolabPopups\Page;
 use YoolabPopups\PopupSettings;
 use YoolabPopups\SiteTimezone;
+use YoolabPopups\Typed;
 use YoolabPopups\UrlRules;
 use YoolabPopups\Visitor;
 
@@ -83,13 +85,14 @@ return [
     ],
     'transforms' => [
         // Builder nodes are decoded JSON, i.e. stdClass.
-        'render' => function (\stdClass $node, array $params): ?bool {
+        // A fault, also in the site's own code (Gate), hides the popup: its rules could not be checked.
+        'render' => static fn(\stdClass $node, array $params): ?bool => Guard::run('popup', static function () use ($node, $params): ?bool {
             $isCustomizer = (bool) app(Config::class)->get('app.isCustomizer');
-            $node->props = PopupSettings::withName((array) $node->props, $node->name ?? null);
+            $node->props = PopupSettings::withName(Typed::map($node->props), $node->name ?? null);
 
             // A popup inside a popup is never rendered on the site; the customizer shows a warning
             // card instead so the author can move or delete it.
-            if (Nesting::insidePopup($params['path'] ?? [])) {
+            if (Nesting::insidePopup(is_iterable($params['path'] ?? null) ? $params['path'] : [])) {
                 if (!$isCustomizer) {
                     return false;
                 }
@@ -100,7 +103,7 @@ return [
             // the browser. The customizer always shows the popup so it can be edited.
             if (!$isCustomizer) {
                 // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only matched against URL patterns, never printed or stored
-                $path = UrlRules::pathFromRequestUri((string) ($_SERVER['REQUEST_URI'] ?? '/'));
+                $path = UrlRules::pathFromRequestUri(Typed::string($_SERVER['REQUEST_URI'] ?? '/'));
 
                 $settings = PopupSettings::fromProps($node->props, SiteTimezone::get());
                 if (!$settings->renderableAt($path, time(), Visitor::isLoggedIn(), Visitor::roles(), Visitor::menuItem(), Page::current())) {
@@ -117,7 +120,7 @@ return [
             Assets::register(app(Metadata::class), Path::get('../../assets', __DIR__));
 
             return null;
-        },
+        }, false),
     ],
     'fields' => [
         'content' => ['type' => 'builder-fragment'],

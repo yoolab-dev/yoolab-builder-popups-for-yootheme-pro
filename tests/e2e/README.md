@@ -26,6 +26,17 @@ docker exec "$cid" rm -f /var/www/html/popups-fixtures.php
 tests/e2e/run.sh
 ```
 
+## Lab, faults and updates
+
+`tests/e2e/lab/setup.sh` starts WordPress (:8880), Joomla 6 (:8881) and Joomla 5.4 (:8882) on PHP 8.4 with YOOtheme Pro.
+
+- `faults.sh [wordpress|joomla|joomla54|all]` makes methods throw, then removes each PHP file and cuts it in half. The page
+  must answer with its own content and without the text of popups for other visitors.
+- `upgrade.sh`, same arguments: the published 0.10.3, the zip in `dist/` over it, then a made-up later version through each
+  CMS's own updater, which must refuse a zip that does not match its checksum.
+- `article-list.sh [joomla|joomla54|all]`: the "Site-wide popups" article is on Joomla's list of articles, on a site that
+  comes from 0.10.3 (where it is missing) and on a new one, and in the trash after the plugin is removed.
+
 ## Form Bridge end to end (WordPress and Joomla)
 
 `tests/e2e/run.sh form-bridge` sends a real bridged form and checks that the popup listening for

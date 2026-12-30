@@ -2,6 +2,39 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.11.0] - 2026-12-30
+
+**This version needs PHP 8.4 or newer.** On Joomla, look under *System → System Information*; on WordPress, under
+*Tools → Site Health → Info → Server*. With PHP 8.3, ask your host to switch the site to 8.4 first. Until then your site
+stays on 0.10.3, which keeps working but gets no more updates, security fixes included.
+
+### Changed
+
+- **WordPress 6.7 or newer is required** (it was 6.4).
+- **PHP 8.4 or newer is required** (it was 8.3). Neither CMS installs this version on an older PHP.
+- After a fault a popup is left out. This includes a fault in the site's own code behind `builder_popups_show` /
+  `onBuilderPopupsShow`: when nobody can tell whether a popup may be shown, it is not.
+- **Author:** Yoolab (https://yoolab.dev, hello@yoolab.dev) in the plugin headers and the licence. Nothing changes on your site.
+
+### Added
+
+- **Notice of new versions on WordPress.** The plugins screen shows new releases, with WordPress's own "update now" and
+  automatic updates (off until you turn them on). The downloaded file must match the checksum of the release, or nothing
+  is installed. Versions up to 0.10.3 do not look for updates on WordPress: install this one by hand, once. Joomla already
+  shows new releases under *System → Update → Extensions*.
+- Each release comes with a list of what is inside it (SBOM, CycloneDX format).
+
+### Fixed
+
+- **A fault in the plugin no longer takes the page down.** After an interrupted update, or when a popup breaks, the page is
+  shown without the popup, and the text of popups for some visitors only stays out of the page, feeds and the REST API.
+  Administrators of WordPress see a notice when the plugin could not start, and the PHP error log names the reason. Running
+  out of memory or time cannot be caught this way.
+- **Joomla: the "Site-wide popups" article is now listed under Content → Articles**, and in the trash after the plugin is
+  removed, so it can be found and restored there. Until now it worked but was missing from the list. Installing this version
+  adds the article of an existing site; it stays unpublished.
+- **Joomla shows when an update fixes a vulnerability**, also to a site that skipped the release with the fix.
+
 ## [0.10.3] - 2026-12-29
 
 ### Security

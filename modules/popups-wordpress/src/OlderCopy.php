@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace YoolabPopups\WordPress;
 
+use YoolabPopups\Typed;
+
 /**
  * Migration from the folder "popups" (GitHub releases up to 0.9.1): WordPress sees that copy as a second
  * plugin. Its uninstall.php moves the page named by the option `popups_site_page` to the trash. Moving
@@ -54,11 +56,11 @@ final class OlderCopy
     /** Gives the page id its new option name, once. A page this copy already uses wins. */
     public static function moveOption(): void
     {
-        $id = (int) get_option(self::OPTION, 0);
+        $id = Typed::int(get_option(self::OPTION, 0));
         if ($id <= 0) {
             return;
         }
-        if ((int) get_option(SitePage::OPTION, 0) <= 0) {
+        if (Typed::int(get_option(SitePage::OPTION, 0)) <= 0) {
             update_option(SitePage::OPTION, $id, false);
         }
         delete_option(self::OPTION);

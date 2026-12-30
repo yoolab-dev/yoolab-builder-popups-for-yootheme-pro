@@ -18,13 +18,15 @@ final class CustomizerPicker
 
     public function handle(): void
     {
-        $file = Path::get('../assets/picker.js', __DIR__);
+        Guard::run('customizer', function (): void {
+            $file = Path::get('../assets/picker.js', __DIR__);
 
-        $this->metadata->set('script:popups-picker', [
-            // A file path: YOOtheme turns it into the right URL.
-            'src' => $file,
-            'type' => 'module',
-            'version' => Assets::version($file),
-        ]);
+            $this->metadata->set('script:popups-picker', [
+                // A file path: YOOtheme turns it into the right URL.
+                'src' => $file,
+                'type' => 'module',
+                'version' => Assets::version($file),
+            ]);
+        });
     }
 }

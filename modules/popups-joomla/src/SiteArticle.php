@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace YoolabPopups\Joomla;
 
+use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Table\Content;
 use Joomla\CMS\User\UserFactoryInterface;
+use Joomla\CMS\Workflow\Workflow;
+use Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
+use YoolabPopups\Guard;
 use YoolabPopups\SiteLayout;
+use YoolabPopups\Typed;
 
 /**
  * The unpublished "Site-wide popups" article. It is edited with the YOOtheme builder like any
@@ -60,11 +65,11 @@ final class SiteArticle
         }
 
         return (object) [
-            'id' => (int) $row->id,
-            'catid' => (int) $row->catid,
-            'state' => (int) $row->state,
-            'title' => (string) $row->title,
-            'fulltext' => (string) $row->fulltext,
+            'id' => Typed::int($row->id),
+            'catid' => Typed::int($row->catid),
+            'state' => Typed::int($row->state),
+            'title' => Typed::string($row->title),
+            'fulltext' => Typed::string($row->fulltext),
         ];
     }
 
@@ -107,7 +112,7 @@ final class SiteArticle
             ?? $this->create(self::ALIAS . '-' . bin2hex(random_bytes(3)))
             ?? throw new \RuntimeException('popups: could not create the Site-wide popups article');
 
-        self::storeId($this->db(), $id);
+        self::keep($this->db(), $id);
 
         return $this->load($id) ?? throw new \RuntimeException("popups: Site-wide popups article {$id} vanished after creation");
     }
@@ -156,12 +161,12 @@ final class SiteArticle
             ->order($db->quoteName('id') . ' ASC');
 
         foreach ($db->setQuery($query)->loadObjectList() as $row) {
-            $author = Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById((int) $row->created_by);
+            $author = Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById(Typed::int($row->created_by));
 
             if ((int) $author->id > 0 && $author->authorise('core.edit', 'com_templates')) {
-                self::storeId($db, (int) $row->id);
+                self::keep($db, Typed::int($row->id));
 
-                return (int) $row->id;
+                return Typed::int($row->id);
             }
         }
 
@@ -171,15 +176,16 @@ final class SiteArticle
     /** The article id saved in the plugin's params, if any. */
     public static function storedId(DatabaseInterface $db): ?int
     {
-        $params = json_decode((string) $db->setQuery(self::pluginQuery($db, 'params'))->loadResult(), true);
+        $params = json_decode(Typed::string($db->setQuery(self::pluginQuery($db, 'params'))->loadResult()), true);
         $id = is_array($params) ? ($params[self::PARAM] ?? null) : null;
 
         return is_numeric($id) && (int) $id > 0 ? (int) $id : null;
     }
 
-    private static function storeId(DatabaseInterface $db, int $id): void
+    /** Saves the article's id and puts it on the list under Content → Articles, trash included. */
+    private static function keep(DatabaseInterface $db, int $id): void
     {
-        $params = json_decode((string) $db->setQuery(self::pluginQuery($db, 'params'))->loadResult(), true);
+        $params = json_decode(Typed::string($db->setQuery(self::pluginQuery($db, 'params'))->loadResult()), true);
         $params = is_array($params) ? $params : [];
         $params[self::PARAM] = $id;
         $json = (string) json_encode($params);
@@ -190,6 +196,25 @@ final class SiteArticle
             ->bind(':params', $json);
 
         $db->setQuery($query)->execute();
+        // The article works without it, so a fault here costs only the place on the list.
+        Guard::run('article list', static fn() => self::list($db, $id));
+    }
+
+    /**
+     * Joomla lists only articles with a workflow stage, workflows on or off; storing the table alone sets none.
+     * The installer script does the same for articles of version 0.10.3 and older.
+     */
+    private static function list(DatabaseInterface $db, int $id): void
+    {
+        $article = new Content($db);
+        if ($db instanceof DatabaseDriver && $article->load($id)) {
+            $app = Factory::getApplication();
+            $workflow = new Workflow('com_content.article', $app instanceof CMSApplication ? $app : null, $db);
+            $stage = $workflow->getAssociation($id) === null ? (int) $workflow->getDefaultStageByCategory((int) $article->catid) : 0;
+            if ($stage > 0) {
+                $workflow->createAssociation($id, $stage);
+            }
+        }
     }
 
     /** SELECT (or, with null, UPDATE) of this plugin's row in #__extensions. */
@@ -227,7 +252,7 @@ final class SiteArticle
             ->bind(':extension', $extension)
             ->order("CASE WHEN {$db->quoteName('alias')} = 'uncategorised' THEN 0 ELSE 1 END, {$db->quoteName('lft')} ASC");
 
-        $id = (int) $db->setQuery($query, 0, 1)->loadResult();
+        $id = Typed::int($db->setQuery($query, 0, 1)->loadResult());
 
         if ($id <= 0) {
             throw new \RuntimeException('popups: no content category to hold the Site-wide popups article');

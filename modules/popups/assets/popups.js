@@ -376,12 +376,13 @@ const CAMPAIGN_PARAM = /^(utm_[a-z]+|gclid|fbclid|msclkid|ttclid|ref)$/;
  * host. A page with neither keeps the remembered source (moving around the site is not a new
  * visit); a page with either starts a new one.
  */
-export const trafficSource = ({ search = '', referrer = '', host = '' }, stored = null) => {
+export const trafficSource = ({ search = '', referrer = '', host = '' }, stored = /** @type {any} */ (null)) => {
   const params = {};
   for (const [name, value] of new URLSearchParams(search)) {
     const key = name.toLowerCase();
     if (CAMPAIGN_PARAM.test(key) && Object.keys(params).length < 20) params[key] = value.toLowerCase().slice(0, 100);
   }
+  /** @type {string | null} */
   let ref = null;
   try {
     const hostname = new URL(referrer).hostname.toLowerCase();
@@ -434,7 +435,9 @@ function start() {
     allowed: storageAllowed(consentManager(window, document)),
   });
 
+  /** @type {any} */
   let current = null; // the open modal popup, if any
+  /** @type {any} */
   let handover = null; // a popup opened from a link inside the current one: opens as soon as it closes
   const queue = []; // modal requests waiting for the current one to close, by priority
   const batch = []; // automatic modal requests made at the same moment, opened by priority
@@ -545,7 +548,7 @@ function start() {
   };
 
   // `announced`: popups:beforeopen already ran for this request (it then had to wait its turn).
-  const open = (popup, trigger, opener = null, now = false, announced = false) => {
+  const open = (popup, trigger, opener = /** @type {Element | null} */ (null), now = false, announced = false) => {
     // Reopened right after closing: the browser sends "close" a moment later, and that listener
     // would then clear the state of the new opening (two modals at once). Let it run first. An
     // external link does not wait: the caller follows it when the popup is not open.
@@ -842,7 +845,7 @@ function start() {
       // Bubble phase: a site script that handles the link itself (preventDefault) wins.
       document.addEventListener('click', (event) => {
         if (event.defaultPrevented || !plainClick(event)) return;
-        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+        const link = /** @type {HTMLAnchorElement | null} */ (event.target instanceof Element ? event.target.closest('a[href]') : null);
         if (!link || link.hasAttribute('download') || link.closest('dialog[data-popups-dialog]')) return;
         if (cfg.selector && !matchesSelector(link, cfg.selector)) return;
         const host = externalHost(link.href, location.href, cfg.external?.allow ?? []);
@@ -896,6 +899,7 @@ function visitorSource(storageOk) {
 
 const COUNTRY_KEY = 'popups:country';
 const TRACE_TIMEOUT_MS = 1500;
+/** @type {Promise<string | null> | null} */
 let countryLookup = null;
 
 /**
@@ -905,11 +909,12 @@ let countryLookup = null;
  */
 function visitorCountry(storageOk) {
   countryLookup ??= (async () => {
-    const meta = document.querySelector('meta[name="popups-country"]')?.content?.trim().toUpperCase();
+    const meta = document.querySelector('meta[name="popups-country"]')?.getAttribute('content')?.trim().toUpperCase();
     if (meta && /^[A-Z]{2}$/.test(meta)) return meta;
     const session = storageOk ? safe(() => window.sessionStorage) : null;
     const cached = safe(() => session?.getItem(COUNTRY_KEY));
     if (cached) return cached === '-' ? null : cached;
+    /** @type {string | null} */
     let country = null;
     try {
       const abort = new AbortController();
@@ -983,7 +988,8 @@ const HOVER_MS = 300; // a pointer only passing over the element does not count
 /** Opens when a mouse pointer rests on an element matching the selector (never on touch). */
 function armHover(selector, fire) {
   if (!selector) return;
-  let timer = null;
+  let timer = 0;
+  /** @type {Element | null} */
   let over = null;
   document.addEventListener('pointerover', (event) => {
     if (event.pointerType !== 'mouse') return;
@@ -1017,7 +1023,7 @@ function autoClose(dialog, seconds) {
   const { signal } = controller;
   let left = seconds * 1000;
   let started = 0;
-  let timer = null;
+  let timer = 0;
   const run = () => {
     if (timer || signal.aborted) return;
     started = performance.now();
@@ -1029,7 +1035,7 @@ function autoClose(dialog, seconds) {
   const pause = () => {
     if (!timer) return;
     clearTimeout(timer);
-    timer = null;
+    timer = 0;
     left -= performance.now() - started;
   };
   const stop = () => {
@@ -1192,7 +1198,7 @@ const whenConsent = (check, timeout = 0) => {
       observer.disconnect();
       check(true);
     }
-  }, timeout) : null;
+  }, timeout) : undefined;
   setTimeout(finish);
 };
 

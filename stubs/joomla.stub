@@ -163,6 +163,20 @@ namespace Psr\Container {
     }
 }
 
+namespace Joomla\Database {
+    abstract class DatabaseDriver implements DatabaseInterface {}
+}
+
+namespace Joomla\CMS\Workflow {
+    class Workflow
+    {
+        public function __construct(string $extension, ?\Joomla\CMS\Application\CMSApplication $app = null, ?\Joomla\Database\DatabaseDriver $db = null) {}
+        public function getAssociation(int $itemId): ?\stdClass {}
+        public function getDefaultStageByCategory(int $catId = 0): int|false {}
+        public function createAssociation(int $pk, int $state): bool {}
+    }
+}
+
 namespace Joomla\CMS\Session {
     class Session
     {
@@ -175,7 +189,9 @@ namespace Joomla\CMS\Table {
     class Content
     {
         public int $id;
+        public int $catid;
         public function __construct(\Joomla\Database\DatabaseInterface $db) {}
+        public function load(int $keys): bool {}
         /** @param array<string, mixed> $src */
         public function bind(array $src): bool {}
         public function check(): bool {}

@@ -18,7 +18,7 @@ if (!function_exists('add_action')) {
 
 // Site translations that survive updates: wp-content/languages/popups/<locale>.json.
 if (\defined('WP_LANG_DIR')) {
-    \YoolabPopups\I18n::addDirectory(\constant('WP_LANG_DIR') . '/popups');
+    \YoolabPopups\I18n::addDirectory(\YoolabPopups\Typed::string(\constant('WP_LANG_DIR')) . '/popups');
 }
 
 return [

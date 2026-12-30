@@ -41,6 +41,7 @@ final class WP_Roles
 
 class WP_Error
 {
+    public function __construct(string|int $code = '', string $message = '', mixed $data = '') {}
     public function get_error_message(): string {}
 }
 
@@ -158,3 +159,19 @@ function get_the_title(int|WP_Post $post = 0): string {}
 function get_term(int $term, string $taxonomy = ''): WP_Term|WP_Error|null {}
 
 const WP_PLUGIN_DIR = '/var/www/html/wp-content/plugins';
+
+// Updates.php
+function add_filter(string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1): bool {}
+function remove_filter(string $hook_name, callable $callback, int $priority = 10): bool {}
+/**
+ * @param array<string, mixed> $args
+ * @return array<string, mixed>|WP_Error
+ */
+function wp_safe_remote_get(string $url, array $args = []): array|WP_Error {}
+/** @param array<string, mixed>|WP_Error $response */
+function wp_remote_retrieve_response_code(array|WP_Error $response): int|string {}
+/** @param array<string, mixed>|WP_Error $response */
+function wp_remote_retrieve_body(array|WP_Error $response): string {}
+function download_url(string $url, int $timeout = 300, bool $signature_verification = false): string|WP_Error {}
+function wp_delete_file(string $file): bool {}
+function get_site_transient(string $transient): mixed {}

@@ -13,7 +13,8 @@ defined('WP_UNINSTALL_PLUGIN') || exit();
 $yoolabPopupsOlder = is_file(WP_PLUGIN_DIR . '/popups/modules/popups/elements/popups_popup/element.php');
 
 $yoolabPopupsUninstall = static function () use ($yoolabPopupsOlder): void {
-    $id = (int) get_option('yoolab_popups_site_page', 0);
+    $id = get_option('yoolab_popups_site_page', 0);
+    $id = is_numeric($id) ? (int) $id : 0;
 
     if ($id > 0 && $yoolabPopupsOlder) {
         update_option('popups_site_page', $id, false);

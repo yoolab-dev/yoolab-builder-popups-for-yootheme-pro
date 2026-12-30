@@ -11,6 +11,7 @@ use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 use Joomla\Registry\Registry;
 use YoolabPopups\I18n;
+use YoolabPopups\Typed;
 use YOOtheme\Url;
 
 /**
@@ -137,7 +138,7 @@ final class AdminPage
 
         foreach ($db->loadObjectList() as $style) {
             if ((new Registry($style->params))->get('yootheme')) {
-                return (int) $style->id;
+                return Typed::int($style->id);
             }
         }
 

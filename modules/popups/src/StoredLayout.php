@@ -49,9 +49,7 @@ final class StoredLayout
     private static function search(array $node): bool
     {
         if (($node['type'] ?? null) === self::ELEMENT) {
-            $props = $node['props'] ?? [];
-
-            if (PopupSettings::fromProps(\is_array($props) ? $props : [])->isRestricted()) {
+            if (PopupSettings::fromProps(Typed::map($node['props'] ?? null))->isRestricted()) {
                 return true;
             }
         }
