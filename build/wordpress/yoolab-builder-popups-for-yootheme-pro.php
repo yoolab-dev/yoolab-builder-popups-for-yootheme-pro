@@ -4,8 +4,8 @@
  * Plugin URI: https://github.com/yoolab-dev/yoolab-builder-popups-for-yootheme-pro
  * Description: Popups whose content is a YOOtheme Pro builder layout, shown in a native dialog with triggers and frequency caps.
  * Version: {{VERSION}}
- * Author: Lucas C.S.
- * Author URI: https://github.com/lucascouts
+ * Author: Yoolab
+ * Author URI: https://yoolab.dev
  * License: MIT
  * License URI: https://opensource.org/license/mit
  * Text Domain: yoolab-builder-popups-for-yootheme-pro

@@ -13,6 +13,7 @@ stays on 0.10.3, which keeps working but gets no more updates, security fixes in
 - **PHP 8.4 or newer is required** (it was 8.3). Neither CMS installs this version on an older PHP.
 - After a fault a popup is left out. This includes a fault in the site's own code behind `builder_popups_show` /
   `onBuilderPopupsShow`: when nobody can tell whether a popup may be shown, it is not.
+- **Author:** Yoolab (https://yoolab.dev, hello@yoolab.dev) in the plugin headers and the licence. Nothing changes on your site.
 
 ### Added
 

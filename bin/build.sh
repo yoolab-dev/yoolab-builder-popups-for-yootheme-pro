@@ -106,7 +106,7 @@ guard() {
 # PHP file, the manifest <license> tag, and a NOTICE that says so.
 relabel_gpl() {
     local dir="$1" file
-    local notice='/**\n * Yoolab Builder Popups for YOOtheme Pro\n *\n * @copyright (C) 2026 Yoolab Builder Popups for YOOtheme Pro contributors\n * @license   GNU General Public License version 2 or later; see LICENSE.txt\n */'
+    local notice='/**\n * Yoolab Builder Popups for YOOtheme Pro\n *\n * @copyright (C) 2026 Yoolab\n * @license   GNU General Public License version 2 or later; see LICENSE.txt\n */'
     rm "$dir/LICENSE"
     while IFS= read -r -d '' file; do
         sed -i "1s|^<?php\$|<?php\n\n$notice|" "$file"
