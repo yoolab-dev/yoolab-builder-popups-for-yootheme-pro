@@ -12,6 +12,7 @@ use Joomla\CMS\Workflow\Workflow;
 use Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
+use YoolabPopups\Guard;
 use YoolabPopups\SiteLayout;
 use YoolabPopups\Typed;
 
@@ -184,18 +185,6 @@ final class SiteArticle
     /** Saves the article's id and puts it on the list under Content → Articles, trash included. */
     private static function keep(DatabaseInterface $db, int $id): void
     {
-        // Joomla lists only articles with a workflow stage, workflows on or off; storing the table alone sets none.
-        // The installer script does the same for articles of version 0.10.3 and older.
-        $article = new Content($db);
-        if ($db instanceof DatabaseDriver && $article->load($id)) {
-            $app = Factory::getApplication();
-            $workflow = new Workflow('com_content.article', $app instanceof CMSApplication ? $app : null, $db);
-            $stage = $workflow->getAssociation($id) === null ? (int) $workflow->getDefaultStageByCategory((int) $article->catid) : 0;
-            if ($stage > 0) {
-                $workflow->createAssociation($id, $stage);
-            }
-        }
-
         $params = json_decode(Typed::string($db->setQuery(self::pluginQuery($db, 'params'))->loadResult()), true);
         $params = is_array($params) ? $params : [];
         $params[self::PARAM] = $id;
@@ -207,6 +196,25 @@ final class SiteArticle
             ->bind(':params', $json);
 
         $db->setQuery($query)->execute();
+        // The article works without it, so a fault here costs only the place on the list.
+        Guard::run('article list', static fn() => self::list($db, $id));
+    }
+
+    /**
+     * Joomla lists only articles with a workflow stage, workflows on or off; storing the table alone sets none.
+     * The installer script does the same for articles of version 0.10.3 and older.
+     */
+    private static function list(DatabaseInterface $db, int $id): void
+    {
+        $article = new Content($db);
+        if ($db instanceof DatabaseDriver && $article->load($id)) {
+            $app = Factory::getApplication();
+            $workflow = new Workflow('com_content.article', $app instanceof CMSApplication ? $app : null, $db);
+            $stage = $workflow->getAssociation($id) === null ? (int) $workflow->getDefaultStageByCategory((int) $article->catid) : 0;
+            if ($stage > 0) {
+                $workflow->createAssociation($id, $stage);
+            }
+        }
     }
 
     /** SELECT (or, with null, UPDATE) of this plugin's row in #__extensions. */
