@@ -17,9 +17,11 @@ final class CustomizerTranslations
 
     public function handle(): void
     {
-        // Bundled file first, then the site's overrides: later files win (Translator::addResource merges).
-        foreach (I18n::files($this->translator->getLocale()) as $file) {
-            $this->translator->addResource($file);
-        }
+        Guard::run('customizer', function (): void {
+            // Bundled file first, then the site's overrides: later files win (Translator::addResource merges).
+            foreach (I18n::files($this->translator->getLocale()) as $file) {
+                $this->translator->addResource($file);
+            }
+        });
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace YoolabPopups\WordPress;
 
 use YoolabPopups\SiteLayout;
+use YoolabPopups\Typed;
 
 /**
  * The private "Site-wide popups" page. It is edited with the YOOtheme builder like any page; its
@@ -18,7 +19,7 @@ final class SitePage
     {
         // Up to 0.9.1 the id was stored under another name (cheap: WordPress remembers missing options).
         OlderCopy::moveOption();
-        $id = (int) get_option(self::OPTION, 0);
+        $id = Typed::int(get_option(self::OPTION, 0));
         $post = $id > 0 ? get_post($id) : null;
 
         return $post instanceof \WP_Post && $post->post_type === 'page' && $post->post_status !== 'trash'

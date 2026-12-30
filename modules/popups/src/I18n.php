@@ -83,8 +83,10 @@ final class I18n
             $strings = [];
             foreach (self::files($locale) as $file) {
                 $data = json_decode((string) file_get_contents($file), true);
-                if (\is_array($data)) {
-                    $strings = array_replace($strings, array_filter($data, 'is_string'));
+                foreach (\is_array($data) ? $data : [] as $key => $text) {
+                    if (\is_string($text)) {
+                        $strings[(string) $key] = $text;
+                    }
                 }
             }
             self::$strings[$locale] = $strings;
@@ -110,7 +112,7 @@ final class I18n
     private static function locale(): string
     {
         try {
-            return (string) app(Config::class)->get('locale.code', 'en_GB');
+            return Typed::string(app(Config::class)->get('locale.code', 'en_GB'));
         } catch (\Throwable) {
             return 'en_GB';
         }

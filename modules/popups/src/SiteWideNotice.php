@@ -51,8 +51,6 @@ final class SiteWideNotice
     /** @return array<string, mixed> */
     private static function props(object $node): array
     {
-        $props = $node->props ?? [];
-
-        return is_object($props) || is_array($props) ? (array) $props : [];
+        return Typed::map($node->props ?? null);
     }
 }

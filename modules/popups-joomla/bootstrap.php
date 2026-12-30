@@ -23,7 +23,7 @@ if (!class_exists(\Joomla\CMS\Factory::class)) {
 
 // Site translations that survive updates: media/popups/languages/<locale>.json.
 if (\defined('JPATH_ROOT')) {
-    \YoolabPopups\I18n::addDirectory(\constant('JPATH_ROOT') . '/media/popups/languages');
+    \YoolabPopups\I18n::addDirectory(\YoolabPopups\Typed::string(\constant('JPATH_ROOT')) . '/media/popups/languages');
 }
 
 return [

@@ -150,9 +150,11 @@ if (missingApi.length) {
                 const value = this.value;
                 return Array.isArray(value) ? value.map(String) : [];
             },
+            /** @this {any} */
             choices() {
                 return this.found.filter((option) => !this.picked.includes(option.value));
             },
+            /** @this {any} */
             selected() {
                 return this.marked.filter((value) => this.picked.includes(value));
             },
@@ -162,7 +164,10 @@ if (missingApi.length) {
             listId() {
                 return `popups-picker-${this._uid}`;
             },
-            /** The picks to show as labels: filtered, then collapsed unless expanded. */
+            /**
+             * The picks to show as labels: filtered, then collapsed unless expanded.
+             * @this {any}
+             */
             visible() {
                 const needle = this.filter.trim().toLowerCase();
                 const list = needle
@@ -211,7 +216,7 @@ if (missingApi.length) {
                     this.found = options;
                     this.more = more;
                     this.shown = search;
-                } catch (error) {
+                } catch (/** @type {any} */ error) {
                     if (seq === this.seq) {
                         this.error = error?.json?.message ?? error?.message ?? String(error);
                     }

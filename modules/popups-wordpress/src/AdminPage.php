@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace YoolabPopups\WordPress;
 
+use YoolabPopups\Guard;
 use YoolabPopups\I18n;
 use YOOtheme\Url;
 
@@ -26,6 +27,11 @@ final class AdminPage
 
     public function register(): void
     {
+        Guard::run('admin menu', $this->addPage(...));
+    }
+
+    private function addPage(): void
+    {
         $hook = add_theme_page(
             I18n::t('Site-wide popups'),
             I18n::t('Site-wide popups'),
@@ -47,6 +53,15 @@ final class AdminPage
      */
     public function actionLinks(array $links, string $file): array
     {
+        return Guard::run('plugin row', fn(): array => $this->withPopupsLink($links, $file), $links);
+    }
+
+    /**
+     * @param array<int|string, string> $links
+     * @return array<int|string, string>
+     */
+    private function withPopupsLink(array $links, string $file): array
+    {
         if ($file !== plugin_basename(\dirname(__DIR__, 3) . '/yoolab-builder-popups-for-yootheme-pro.php') || !current_user_can('edit_theme_options')) {
             return $links;
         }
@@ -58,6 +73,11 @@ final class AdminPage
 
     /** Once, after activation: where to start. */
     public function activationNotice(): void
+    {
+        Guard::run('notice', $this->welcome(...));
+    }
+
+    private function welcome(): void
     {
         if (!get_option('yoolab_popups_activation_notice') || !current_user_can('edit_theme_options')) {
             return;

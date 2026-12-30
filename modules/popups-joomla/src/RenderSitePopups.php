@@ -8,6 +8,8 @@ use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Document\HtmlDocument;
 use Joomla\CMS\Factory;
 use YoolabPopups\BodyEnd;
+use YoolabPopups\Contained;
+use YoolabPopups\Guard;
 use YoolabPopups\SiteLayout;
 use YOOtheme\Builder;
 use YOOtheme\Config;
@@ -31,6 +33,12 @@ final class RenderSitePopups
     ) {}
 
     public function render(): void
+    {
+        // A fault costs the popups, not the page.
+        $this->markup = Contained::html('site popups', $this->print(...));
+    }
+
+    private function print(): void
     {
         $app = Factory::getApplication();
 
@@ -56,7 +64,8 @@ final class RenderSitePopups
         }
 
         foreach (SiteLayout::popups($layout) as $popup) {
-            $this->markup .= $this->builder->render($popup, $params);
+            // Each on its own: a broken one does not take the others with it.
+            echo Contained::html('site popup', fn(): ?string => $this->builder->render($popup, $params));
         }
     }
 
@@ -72,7 +81,7 @@ final class RenderSitePopups
             return;
         }
 
-        $app->setBody(BodyEnd::insert($app->getBody(), $this->markup));
+        Guard::run('site popups', fn() => $app->setBody(BodyEnd::insert($app->getBody(), $this->markup)));
         $this->markup = '';
     }
 

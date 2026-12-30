@@ -10,6 +10,7 @@ use Joomla\CMS\User\UserFactoryInterface;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 use YoolabPopups\SiteLayout;
+use YoolabPopups\Typed;
 
 /**
  * The unpublished "Site-wide popups" article. It is edited with the YOOtheme builder like any
@@ -60,11 +61,11 @@ final class SiteArticle
         }
 
         return (object) [
-            'id' => (int) $row->id,
-            'catid' => (int) $row->catid,
-            'state' => (int) $row->state,
-            'title' => (string) $row->title,
-            'fulltext' => (string) $row->fulltext,
+            'id' => Typed::int($row->id),
+            'catid' => Typed::int($row->catid),
+            'state' => Typed::int($row->state),
+            'title' => Typed::string($row->title),
+            'fulltext' => Typed::string($row->fulltext),
         ];
     }
 
@@ -156,12 +157,12 @@ final class SiteArticle
             ->order($db->quoteName('id') . ' ASC');
 
         foreach ($db->setQuery($query)->loadObjectList() as $row) {
-            $author = Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById((int) $row->created_by);
+            $author = Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById(Typed::int($row->created_by));
 
             if ((int) $author->id > 0 && $author->authorise('core.edit', 'com_templates')) {
-                self::storeId($db, (int) $row->id);
+                self::storeId($db, Typed::int($row->id));
 
-                return (int) $row->id;
+                return Typed::int($row->id);
             }
         }
 
@@ -171,7 +172,7 @@ final class SiteArticle
     /** The article id saved in the plugin's params, if any. */
     public static function storedId(DatabaseInterface $db): ?int
     {
-        $params = json_decode((string) $db->setQuery(self::pluginQuery($db, 'params'))->loadResult(), true);
+        $params = json_decode(Typed::string($db->setQuery(self::pluginQuery($db, 'params'))->loadResult()), true);
         $id = is_array($params) ? ($params[self::PARAM] ?? null) : null;
 
         return is_numeric($id) && (int) $id > 0 ? (int) $id : null;
@@ -179,7 +180,7 @@ final class SiteArticle
 
     private static function storeId(DatabaseInterface $db, int $id): void
     {
-        $params = json_decode((string) $db->setQuery(self::pluginQuery($db, 'params'))->loadResult(), true);
+        $params = json_decode(Typed::string($db->setQuery(self::pluginQuery($db, 'params'))->loadResult()), true);
         $params = is_array($params) ? $params : [];
         $params[self::PARAM] = $id;
         $json = (string) json_encode($params);
@@ -227,7 +228,7 @@ final class SiteArticle
             ->bind(':extension', $extension)
             ->order("CASE WHEN {$db->quoteName('alias')} = 'uncategorised' THEN 0 ELSE 1 END, {$db->quoteName('lft')} ASC");
 
-        $id = (int) $db->setQuery($query, 0, 1)->loadResult();
+        $id = Typed::int($db->setQuery($query, 0, 1)->loadResult());
 
         if ($id <= 0) {
             throw new \RuntimeException('popups: no content category to hold the Site-wide popups article');

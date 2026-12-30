@@ -10,6 +10,7 @@ use Joomla\CMS\Log\Log;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 use YoolabPopups\OptionSearch;
+use YoolabPopups\Typed;
 use YOOtheme\Http\Request;
 use YOOtheme\Http\Response;
 
@@ -95,8 +96,8 @@ final class BuilderOptions
             ->order($db->quoteName('element') . ' ASC');
 
         foreach ($db->setQuery($query)->loadColumn() as $element) {
-            $name = substr((string) $element, 4);
-            if (str_starts_with((string) $element, 'com_') && $name !== 'content' && !in_array($name, self::ADMIN_ONLY, true)) {
+            $name = substr(Typed::string($element), 4);
+            if (str_starts_with(Typed::string($element), 'com_') && $name !== 'content' && !in_array($name, self::ADMIN_ONLY, true)) {
                 $options[] = ['text' => $name, 'value' => $name];
             }
         }
@@ -160,9 +161,9 @@ final class BuilderOptions
             $parents = self::parents($db, $table, $rows);
             $options = [];
             foreach ($rows as $row) {
-                $id = (int) ($row->id ?? 0);
+                $id = Typed::int($row->id ?? 0);
                 $options["{$kind}:{$id}"] = [
-                    'text' => implode(' › ', [...($parents[$id] ?? []), (string) ($row->title ?? '')]),
+                    'text' => implode(' › ', [...($parents[$id] ?? []), Typed::string($row->title ?? '')]),
                     'value' => "{$kind}:{$id}",
                     'hint' => '#' . $id,
                 ];
@@ -219,16 +220,16 @@ final class BuilderOptions
             ->where($db->quoteName('client_id') . ' = :site2')
             ->bind(':site2', $site, ParameterType::INTEGER);
         foreach ($db->setQuery($types)->loadObjectList() as $type) {
-            $menus[(string) $type->menutype] = (string) $type->title;
+            $menus[Typed::string($type->menutype)] = Typed::string($type->title);
         }
 
         $parents = self::parents($db, '#__menu', $rows);
         $groups = [];
         foreach ($rows as $row) {
-            $id = (int) ($row->id ?? 0);
-            $menu = (string) ($row->menutype ?? '');
+            $id = Typed::int($row->id ?? 0);
+            $menu = Typed::string($row->menutype ?? '');
             $groups[$menu][(string) $id] = [
-                'text' => implode(' › ', [...($parents[$id] ?? []), (string) ($row->title ?? '')]),
+                'text' => implode(' › ', [...($parents[$id] ?? []), Typed::string($row->title ?? '')]),
                 'value' => (string) $id,
                 'hint' => '#' . $id,
             ];
@@ -256,7 +257,7 @@ final class BuilderOptions
         $known = [];
         $todo = [];
         foreach ($rows as $row) {
-            $todo[(int) $row->parent_id] = true;
+            $todo[Typed::int($row->parent_id)] = true;
         }
 
         for ($depth = 0; $depth < self::MAX_DEPTH; $depth++) {
@@ -271,21 +272,21 @@ final class BuilderOptions
                 ->where($db->quoteName('level') . ' > 0')
                 ->whereIn($db->quoteName('id'), $ids);
             foreach ($db->setQuery($query)->loadObjectList() as $parent) {
-                $known[(int) $parent->id] = [(int) $parent->parent_id, (string) $parent->title];
-                $todo[(int) $parent->parent_id] = true;
+                $known[Typed::int($parent->id)] = [Typed::int($parent->parent_id), Typed::string($parent->title)];
+                $todo[Typed::int($parent->parent_id)] = true;
             }
         }
 
         $out = [];
         foreach ($rows as $row) {
             $chain = [];
-            $id = (int) $row->parent_id;
+            $id = Typed::int($row->parent_id);
             while (isset($known[$id]) && count($chain) < self::MAX_DEPTH) {
                 array_unshift($chain, $known[$id][1]);
                 $id = $known[$id][0];
             }
             if ($chain !== []) {
-                $out[(int) $row->id] = $chain;
+                $out[Typed::int($row->id)] = $chain;
             }
         }
 
@@ -305,8 +306,8 @@ final class BuilderOptions
 
         $options = [];
         foreach ($db->setQuery($query)->loadObjectList() as $row) {
-            $code = (string) ($row->lang_code ?? '');
-            $options[] = ['text' => (string) ($row->title_native ?? $code), 'value' => $code];
+            $code = Typed::string($row->lang_code ?? '');
+            $options[] = ['text' => Typed::string($row->title_native ?? $code), 'value' => $code];
         }
 
         return $options;
@@ -322,12 +323,12 @@ final class BuilderOptions
         $rows = $db->setQuery($query)->loadObjectList();
         $parents = [];
         foreach ($rows as $row) {
-            $parents[(int) $row->id] = (int) $row->parent_id;
+            $parents[Typed::int($row->id)] = Typed::int($row->parent_id);
         }
 
         $options = [];
         foreach ($rows as $row) {
-            $options[] = ['text' => implode(' › ', [...self::groupPath($rows, $parents, (int) $row->parent_id), (string) $row->title]), 'value' => (string) $row->id, 'hint' => '#' . $row->id];
+            $options[] = ['text' => implode(' › ', [...self::groupPath($rows, $parents, Typed::int($row->parent_id)), Typed::string($row->title)]), 'value' => Typed::string($row->id), 'hint' => '#' . Typed::string($row->id)];
         }
 
         return $options;
@@ -345,7 +346,7 @@ final class BuilderOptions
     {
         $titles = [];
         foreach ($rows as $row) {
-            $titles[(int) $row->id] = (string) $row->title;
+            $titles[Typed::int($row->id)] = Typed::string($row->title);
         }
 
         $path = [];

@@ -1,11 +1,19 @@
 #!/usr/bin/env bash
 # Builds the installable packages into dist/: yoolab-builder-popups-for-yootheme-pro-{wordpress,joomla}-
-# <version>.zip, the Joomla update feed and, with target "all", SHA256SUMS. The WordPress zip installs into
-# its wordpress.org slug folder ("popups" up to 0.9.1), the Joomla one into plugins/system/popups.
+# <version>.zip. The WordPress zip installs into its wordpress.org slug folder ("popups" up to 0.9.1), the
+# Joomla one into plugins/system/popups.
+#
+# Next to them, what a release needs (attach every file; the two update files never change their names, or
+# installed sites do not hear about it):
+#   <name>-wordpress-update.json, <name>-joomla-update.xml   what installed sites ask for a new version
+#   <name>-<cms>-<version>.cdx.json                          SBOM: the list of what is inside (CycloneDX)
+#   SHA256SUMS
+#
+# Usage: bin/build.sh [wordpress|joomla|all|wordpress-org] [version]   (default: all, 0.0.0-dev; DIST: other output folder)
+#   wordpress-org: the WordPress package without the update checker, which WordPress.org forbids.
+#
 # Reproducible: dates and file times come from the last commit and entries are sorted, so the
 # same commit gives the same zip bytes.
-#
-# Usage: bin/build.sh [wordpress|joomla|all] [version]   (default: all, 0.0.0-dev)
 set -euo pipefail
 # zip stores local time: pin the zone so every machine writes the same bytes.
 export TZ=UTC
@@ -25,21 +33,25 @@ else
 fi
 epoch="${SOURCE_DATE_EPOCH:-$epoch}"
 date="$(date -u -d "@$epoch" +%Y-%m-%d)"
-dist="$root/dist"
+dist="${DIST:-$root/dist}"
+wp_tested="7.2" # newest WordPress the release was tested on
 
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
     echo "build: invalid version '$version'" >&2
     exit 2
 fi
 
-# stage <cms> <folder> <module...>: copies the plugin files, then applies what only the package needs
+header() { sed -n "s/^ \* $1: *//p" "$root/build/wordpress/$name.php"; } # a WordPress plugin header
+
+# stage <package> <folder> <module...>: copies the plugin files, then applies what only the package needs
 # (access guards; for Joomla the GPL). No runtime dependencies: build/shared/autoload.php loads the classes.
 stage() {
-    local cms="$1" folder="$2"
+    local package="$1" folder="$2"
+    local cms="${package%-org}"
     shift 2
-    local dir="$dist/$cms/$folder"
+    local dir="$dist/$package/$folder"
 
-    rm -rf "${dist:?}/$cms"
+    rm -rf "${dist:?}/$package"
     mkdir -p "$dir/modules"
     for module in "$@"; do
         cp -R "$root/modules/$module" "$dir/modules/"
@@ -50,6 +62,11 @@ stage() {
         sed -i -e "s/{{VERSION}}/$version/g" -e "s/{{DATE}}/$date/g" "$file"
     done < <(grep -rlZ '{{VERSION}}\|{{DATE}}' "$dir" --include='*.php' --include='*.xml' --include='*.txt')
 
+    if [[ "$package" == wordpress-org ]]; then
+        rm "$dir/modules/popups-wordpress/src/Updates.php"
+        sed -i '/^ \* Update URI:/d' "$dir/$name.php"
+    fi
+
     if [[ "$cms" == joomla ]]; then
         guard "$dir" _JEXEC
         relabel_gpl "$dir"
@@ -57,10 +74,10 @@ stage() {
         guard "$dir" ABSPATH
     fi
 
-    local zip="$dist/$name-$cms-$version.zip"
+    local zip="$dist/$name-$package-$version.zip"
     rm -f "$zip"
     find "$dir" -exec touch -h -d "@$epoch" {} +
-    (cd "$dist/$cms" && find "$folder" -print | LC_ALL=C sort | zip -qX "$zip" -@)
+    (cd "$dist/$package" && find "$folder" -print | LC_ALL=C sort | zip -qX "$zip" -@)
     echo "build: $zip"
 }
 
@@ -107,6 +124,33 @@ relabel_gpl() {
     } >"$dir/NOTICE"
 }
 
+# The WordPress update file, read by Updates.php.
+update_json() {
+    jq -n --arg version "$version" --arg sha256 "$(sha256sum "$dist/$name-wordpress-$version.zip" | cut -d' ' -f1)" \
+        --arg requires "$(header 'Requires at least')" --arg php "$(header 'Requires PHP')" --arg tested "$wp_tested" \
+        '{version: $version, sha256: $sha256, requires: $requires, requires_php: $php, tested: $tested}' \
+        >"$dist/$name-wordpress-update.json"
+    echo "build: $dist/$name-wordpress-update.json"
+}
+
+# sbom <cms>: the runtime packages of composer.lock (none today: the plugin has no third-party code).
+sbom() {
+    local license=MIT
+    [[ "$1" == wordpress ]] || license=GPL-2.0-or-later # see relabel_gpl
+    jq --arg name "$name-$1" --arg version "$version" --arg repo "$repo" --arg license "$license" \
+        --arg sha256 "$(sha256sum "$dist/$name-$1-$version.zip" | cut -d' ' -f1)" --arg time "$(date -u -d "@$epoch" +%FT%TZ)" '
+        [.packages[] | {type: "library", "bom-ref": "pkg:composer/\(.name)@\(.version)", name, version,
+            purl: "pkg:composer/\(.name)@\(.version)", licenses: [(.license // [])[] | {license: {name: .}}]}] as $libraries
+        | {bomFormat: "CycloneDX", specVersion: "1.6", version: 1,
+            metadata: {timestamp: $time, component: {type: "application", "bom-ref": "plugin", name: $name, version: $version,
+                licenses: [{license: {id: $license}}], hashes: [{alg: "SHA-256", content: $sha256}],
+                externalReferences: [{type: "vcs", url: $repo}]}},
+            components: $libraries,
+            dependencies: [{ref: "plugin", dependsOn: [$libraries[]["bom-ref"]]}]}' \
+        "$root/composer.lock" >"$dist/$name-$1-$version.cdx.json"
+    echo "build: $dist/$name-$1-$version.cdx.json"
+}
+
 # update_xml: the Joomla update feed for this version (manifest <updateservers>). Attach it to the GitHub
 # release, so ".../releases/latest/download/<feed>" always names the newest.
 update_xml() {
@@ -129,28 +173,45 @@ update_xml() {
         </downloads>
         <sha512>$sha</sha512>
         <targetplatform name="joomla" version="(5|6)\.\d"/>
-        <php_minimum>8.3</php_minimum>
+        <php_minimum>$(header 'Requires PHP')</php_minimum>
     </update>
 </updates>
 XML
     echo "build: $dist/$name-joomla-update.xml"
 }
 
+# One command per line: joined with &&, bash would ignore errors inside them (set -e).
+wordpress() {
+    stage wordpress "$name" popups popups-wordpress
+    update_json
+    sbom wordpress
+}
+joomla() {
+    stage joomla popups popups popups-joomla
+    update_xml
+    sbom joomla
+}
+
+mkdir -p "$dist"
 case "$target" in
-    wordpress) stage wordpress "$name" popups popups-wordpress ;;
-    joomla)
-        stage joomla popups popups popups-joomla
-        update_xml
-        ;;
+    wordpress | joomla) "$target" ;;
     all)
-        stage wordpress "$name" popups popups-wordpress
-        stage joomla popups popups popups-joomla
-        update_xml
-        (cd "$dist" && sha256sum "$name"-*-"$version".zip > SHA256SUMS)
-        echo "build: $dist/SHA256SUMS"
+        wordpress
+        joomla
+        ;;
+    wordpress-org) # for their form, never for a GitHub release: no checksums, no feed
+        stage wordpress-org "$name" popups popups-wordpress
+        exit 0
         ;;
     *)
-        echo "build: unknown target '$target' (wordpress|joomla|all)" >&2
+        echo "build: unknown target '$target' (wordpress|joomla|all|wordpress-org)" >&2
         exit 2
         ;;
 esac
+
+# Checksums of this version's files, for whoever downloads them.
+files=()
+[[ "$target" == joomla ]] || files+=("$name-wordpress-$version.zip" "$name-wordpress-$version.cdx.json" "$name-wordpress-update.json")
+[[ "$target" == wordpress ]] || files+=("$name-joomla-$version.zip" "$name-joomla-$version.cdx.json" "$name-joomla-update.xml")
+(cd "$dist" && sha256sum "${files[@]}" >SHA256SUMS)
+echo "build: $dist/SHA256SUMS"
