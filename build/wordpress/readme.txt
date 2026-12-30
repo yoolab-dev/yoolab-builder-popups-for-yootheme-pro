@@ -1,7 +1,7 @@
 === Yoolab Builder Popups for YOOtheme Pro ===
 Contributors: adioskid
 Tags: popup, modal, yootheme, exit intent, accessibility
-Requires at least: 6.4
+Requires at least: 6.7
 Tested up to: 7.2
 Requires PHP: 8.4
 Stable tag: {{VERSION}}

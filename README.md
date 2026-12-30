@@ -3,7 +3,7 @@
 Popups whose content is a **YOOtheme Pro builder layout**, shown in a native `<dialog>` with
 triggers, frequency caps and accessible defaults. Open source (MIT).
 
-- **Status:** 0.11.0 ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0.60+, PHP 8.4+.
+- **Status:** 0.11.0 ([changelog](CHANGELOG.md)). WordPress 6.7+ and Joomla 5/6, YOOtheme Pro 5.0.60+, PHP 8.4+.
 - **Licence:** MIT; the Joomla package is distributed under GPL-2.0-or-later (required by the Joomla Extensions Directory). YOOtheme Pro is not included; see `NOTICE`.
 - **Feasibility spike:** [`spike/README.md`](spike/README.md)
 
@@ -64,7 +64,7 @@ act -j check -P ubuntu-latest=catthehacker/ubuntu:act-latest --container-options
 ```
 
 The browser e2e needs YOOtheme Pro (commercial), so it stays local. Dependency updates:
-`.github/dependabot.yml` (weekly; versions wait 7 days after their release).
+`.github/dependabot.yml` (weekly).
 
 ## Layout
 
@@ -104,7 +104,7 @@ deactivate the older one and delete it: your popups are kept. If you delete the 
 one is inactive, the Site-wide popups page goes to the trash; restore it from there. Joomla updates in
 place, and shows later versions in System → Update → Extensions.
 
-Requires **YOOtheme Pro 5.0.60 or newer**, PHP 8.4 or newer, and WordPress 6.4 or Joomla 5 or newer.
+Requires **YOOtheme Pro 5.0.60 or newer**, PHP 8.4 or newer, and WordPress 6.7 or Joomla 5 or newer.
 YOOtheme Pro 5.0.59 and older have a critical security hole of their own (CVE-2026-154967: anyone
 can run code on the server), so update it first. The plugin does not block older versions, but it is
 no longer tested on them.

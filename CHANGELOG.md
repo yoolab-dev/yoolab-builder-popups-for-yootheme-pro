@@ -10,6 +10,7 @@ stays on 0.10.3, which keeps working but gets no more updates, security fixes in
 
 ### Changed
 
+- **WordPress 6.7 or newer is required** (it was 6.4).
 - **PHP 8.4 or newer is required** (it was 8.3). Neither CMS installs this version on an older PHP.
 - After a fault a popup is left out. This includes a fault in the site's own code behind `builder_popups_show` /
   `onBuilderPopupsShow`: when nobody can tell whether a popup may be shown, it is not.
@@ -29,6 +30,10 @@ stays on 0.10.3, which keeps working but gets no more updates, security fixes in
   shown without the popup, and the text of popups for some visitors only stays out of the page, feeds and the REST API.
   Administrators of WordPress see a notice when the plugin could not start, and the PHP error log names the reason. Running
   out of memory or time cannot be caught this way.
+- **Joomla: the "Site-wide popups" article is now listed under Content → Articles**, and in the trash after the plugin is
+  removed, so it can be found and restored there. Until now it worked but was missing from the list. Installing this version
+  adds the article of an existing site; it stays unpublished.
+- **Joomla shows when an update fixes a vulnerability**, also to a site that skipped the release with the fix.
 
 ## [0.10.3] - 2026-12-29
 

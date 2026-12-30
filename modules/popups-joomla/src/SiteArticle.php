@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace YoolabPopups\Joomla;
 
+use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Table\Content;
 use Joomla\CMS\User\UserFactoryInterface;
+use Joomla\CMS\Workflow\Workflow;
+use Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 use YoolabPopups\SiteLayout;
@@ -108,7 +111,7 @@ final class SiteArticle
             ?? $this->create(self::ALIAS . '-' . bin2hex(random_bytes(3)))
             ?? throw new \RuntimeException('popups: could not create the Site-wide popups article');
 
-        self::storeId($this->db(), $id);
+        self::keep($this->db(), $id);
 
         return $this->load($id) ?? throw new \RuntimeException("popups: Site-wide popups article {$id} vanished after creation");
     }
@@ -160,7 +163,7 @@ final class SiteArticle
             $author = Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById(Typed::int($row->created_by));
 
             if ((int) $author->id > 0 && $author->authorise('core.edit', 'com_templates')) {
-                self::storeId($db, Typed::int($row->id));
+                self::keep($db, Typed::int($row->id));
 
                 return Typed::int($row->id);
             }
@@ -178,8 +181,21 @@ final class SiteArticle
         return is_numeric($id) && (int) $id > 0 ? (int) $id : null;
     }
 
-    private static function storeId(DatabaseInterface $db, int $id): void
+    /** Saves the article's id and puts it on the list under Content → Articles, trash included. */
+    private static function keep(DatabaseInterface $db, int $id): void
     {
+        // Joomla lists only articles with a workflow stage, workflows on or off; storing the table alone sets none.
+        // The installer script does the same for articles of version 0.10.3 and older.
+        $article = new Content($db);
+        if ($db instanceof DatabaseDriver && $article->load($id)) {
+            $app = Factory::getApplication();
+            $workflow = new Workflow('com_content.article', $app instanceof CMSApplication ? $app : null, $db);
+            $stage = $workflow->getAssociation($id) === null ? (int) $workflow->getDefaultStageByCategory((int) $article->catid) : 0;
+            if ($stage > 0) {
+                $workflow->createAssociation($id, $stage);
+            }
+        }
+
         $params = json_decode(Typed::string($db->setQuery(self::pluginQuery($db, 'params'))->loadResult()), true);
         $params = is_array($params) ? $params : [];
         $params[self::PARAM] = $id;
