@@ -5,12 +5,16 @@ defined('_JEXEC') || exit();
 use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Installer\InstallerAdapter;
+use Joomla\CMS\Table\Content;
+use Joomla\CMS\Workflow\Workflow;
+use Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 
 /**
  * Installer script. On first install, enables the plugin (Joomla installs plugins disabled, and
- * nothing would tell the user). Updates keep whatever the site chose. On uninstall, moves the "Site-wide popups" article to the trash
+ * nothing would tell the user). Updates keep whatever the site chose; coming from 0.10.3 or older they put the "Site-wide
+ * popups" article on Joomla's list of articles, where it was missing. On uninstall, moves that article to the trash
  * (recoverable: it holds popups someone designed): the one whose id the plugin saved in its params
  * (`site_article`), never every article that happens to use the alias. Popup elements placed in
  * other articles stay in their layouts.
@@ -38,11 +42,16 @@ class PlgSystemPopupsInstallerScript
 
     public function postflight(string $type, InstallerAdapter $adapter): bool
     {
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+
+        if ($type === 'update') {
+            $this->listArticle($db);
+        }
+
         if ($type !== 'install') {
             return true;
         }
 
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
         $kind = 'plugin';
         $folder = 'system';
         $element = 'popups';
@@ -74,25 +83,10 @@ class PlgSystemPopupsInstallerScript
     {
         $db = Factory::getContainer()->get(DatabaseInterface::class);
         $trashed = self::TRASHED;
-        $kind = 'plugin';
-        $folder = 'system';
-        $element = 'popups';
 
         try {
-            // Still there: Joomla runs this before it deletes the plugin's row.
-            $params = $db->setQuery(
-                $db->createQuery()
-                    ->select($db->quoteName('params'))
-                    ->from($db->quoteName('#__extensions'))
-                    ->where($db->quoteName('type') . ' = :type')
-                    ->where($db->quoteName('folder') . ' = :folder')
-                    ->where($db->quoteName('element') . ' = :element')
-                    ->bind(':type', $kind)
-                    ->bind(':folder', $folder)
-                    ->bind(':element', $element),
-            )->loadResult();
-            $params = is_string($params) ? json_decode($params, true) : null;
-            $id = is_array($params) && is_numeric($params[self::PARAM] ?? null) ? (int) $params[self::PARAM] : 0;
+            // Still known: Joomla runs this before it deletes the plugin's row.
+            $id = $this->articleId($db);
 
             if ($id > 0) {
                 $db->setQuery(
@@ -113,5 +107,49 @@ class PlgSystemPopupsInstallerScript
         }
 
         return true;
+    }
+
+    /** Joomla lists only articles with a workflow stage, and up to 0.10.3 the plugin's article had none (see SiteArticle::keep()). */
+    private function listArticle(DatabaseInterface $db): void
+    {
+        try {
+            $id = $this->articleId($db);
+            $article = new Content($db);
+
+            if ($db instanceof DatabaseDriver && $id > 0 && $article->load($id)) {
+                $app = Factory::getApplication();
+                $workflow = new Workflow('com_content.article', $app instanceof CMSApplication ? $app : null, $db);
+                $stage = $workflow->getAssociation($id) === null ? (int) $workflow->getDefaultStageByCategory((int) $article->catid) : 0;
+
+                if ($stage > 0) {
+                    $workflow->createAssociation($id, $stage);
+                }
+            }
+        } catch (\RuntimeException $e) {
+            // Never block the update: the article works, it is only missing from the list.
+            error_log('popups ' . json_encode(['event' => 'failed', 'level' => 'warning', 'where' => 'article list', 'message' => $e->getMessage()], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
+        }
+    }
+
+    /** The article's id in the plugin's params; 0 = the site has none. */
+    private function articleId(DatabaseInterface $db): int
+    {
+        $kind = 'plugin';
+        $folder = 'system';
+        $element = 'popups';
+        $params = $db->setQuery(
+            $db->createQuery()
+                ->select($db->quoteName('params'))
+                ->from($db->quoteName('#__extensions'))
+                ->where($db->quoteName('type') . ' = :type')
+                ->where($db->quoteName('folder') . ' = :folder')
+                ->where($db->quoteName('element') . ' = :element')
+                ->bind(':type', $kind)
+                ->bind(':folder', $folder)
+                ->bind(':element', $element),
+        )->loadResult();
+        $params = is_string($params) ? json_decode($params, true) : null;
+
+        return is_array($params) && is_numeric($params[self::PARAM] ?? null) ? (int) $params[self::PARAM] : 0;
     }
 }

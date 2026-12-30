@@ -35,6 +35,7 @@ epoch="${SOURCE_DATE_EPOCH:-$epoch}"
 date="$(date -u -d "@$epoch" +%Y-%m-%d)"
 dist="${DIST:-$root/dist}"
 wp_tested="7.2" # newest WordPress the release was tested on
+severity=0      # of the vulnerability this version fixes: 0 none, 1 low, 2 medium, 3 high, 4 critical (Joomla's <security>)
 
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
     echo "build: invalid version '$version'" >&2
@@ -153,6 +154,8 @@ sbom() {
 
 # update_xml: the Joomla update feed for this version (manifest <updateservers>). Attach it to the GitHub
 # release, so ".../releases/latest/download/<feed>" always names the newest.
+# The last security release (bin/last-security-release.xml, if there was one) stays listed after this one: Joomla then marks
+# the update as a security fix for sites that skipped it, and still offers it to a site whose PHP is too old for this one.
 update_xml() {
     local zip="$name-joomla-$version.zip" sha
     sha="$(sha512sum "$dist/$zip" | cut -d' ' -f1)"
@@ -174,7 +177,9 @@ update_xml() {
         <sha512>$sha</sha512>
         <targetplatform name="joomla" version="(5|6)\.\d"/>
         <php_minimum>$(header 'Requires PHP')</php_minimum>
+        <security>$severity</security>
     </update>
+$(cat "$root/bin/last-security-release.xml" 2>/dev/null || true)
 </updates>
 XML
     echo "build: $dist/$name-joomla-update.xml"

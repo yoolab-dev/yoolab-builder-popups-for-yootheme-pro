@@ -1,0 +1,17 @@
+    <update>
+        <name>System - Yoolab Builder Popups for YOOtheme Pro</name>
+        <description>Yoolab Builder Popups for YOOtheme Pro 0.10.3</description>
+        <element>popups</element>
+        <type>plugin</type>
+        <folder>system</folder>
+        <client>site</client>
+        <version>0.10.3</version>
+        <infourl title="Release notes">https://github.com/yoolab-dev/yoolab-builder-popups-for-yootheme-pro/releases/tag/v0.10.3</infourl>
+        <downloads>
+            <downloadurl type="full" format="zip">https://github.com/yoolab-dev/yoolab-builder-popups-for-yootheme-pro/releases/download/v0.10.3/yoolab-builder-popups-for-yootheme-pro-joomla-0.10.3.zip</downloadurl>
+        </downloads>
+        <sha512>b49ff2d9f522b452312ae10192281c564793cc399e603582ee17c693bde4cdfe11aec82aecb28a216888cc6f577664e432c999ab96dbe2c8f2a359746c2f6cc7</sha512>
+        <targetplatform name="joomla" version="(5|6)\.\d"/>
+        <php_minimum>8.3</php_minimum>
+        <security>2</security>
+    </update>
