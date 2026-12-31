@@ -31,7 +31,9 @@ async (first) => {
     try {
       await steps(page, check, { openDialogs, waitOpen, allClosed, ready, fresh, closeOpen, api, templates });
     } catch (error) {
-      check(`${name}: ran to its end`, false, error.message.split('\n')[0]);
+      // The first line says what gave up; the last lines of Playwright's log say what it was waiting for.
+      const lines = error.message.split('\n').map((line) => line.trim()).filter(Boolean);
+      check(`${name}: ran to its end`, false, [lines[0], ...lines.slice(1).slice(-3)].join(' | ').slice(0, 600));
     } finally {
       await context.close();
     }
