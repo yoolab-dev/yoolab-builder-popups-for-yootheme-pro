@@ -5,7 +5,7 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 
 **Website:** [yoolab.dev/plugins/builder-popups](https://yoolab.dev/plugins/builder-popups/) · **Guide:** [yoolab.dev/docs/builder-popups](https://yoolab.dev/docs/builder-popups/)
 
-- **Status:** 0.11.0 ([changelog](CHANGELOG.md)). WordPress 6.7+ and Joomla 5/6, YOOtheme Pro 5.0.60+, PHP 8.4+; from the next version on WordPress 7.2+ and Joomla 5.4.12+ / 6.2.2+.
+- **Status:** 0.11.1 ([changelog](CHANGELOG.md)). WordPress 7.2+ and Joomla 5.4.12+ / 6.2.2+, YOOtheme Pro 5.0.60+, PHP 8.4+.
 - **Licence:** MIT; the Joomla package is distributed under GPL-2.0-or-later (required by the Joomla Extensions Directory). YOOtheme Pro is not included; see `NOTICE`.
 - **Feasibility spike:** [`spike/README.md`](spike/README.md)
 
@@ -125,9 +125,8 @@ deactivate the older one and delete it: your popups are kept. If you delete the 
 one is inactive, the Site-wide popups page goes to the trash; restore it from there. Joomla updates in
 place, and shows later versions in System → Update → Extensions.
 
-Requires **YOOtheme Pro 5.0.60 or newer**, PHP 8.4 or newer, and WordPress 6.7 or Joomla 5 or newer. From the next
-version on that is WordPress 7.2, the latest version, and on Joomla the latest patch of each line that Joomla still
-maintains (today 5.4.12 and 6.2.2): the Joomla installer refuses an older site and says which version it needs.
+Requires **YOOtheme Pro 5.0.60 or newer**, PHP 8.4 or newer, and WordPress 7.2, the latest version, or on Joomla the
+latest patch of each line that Joomla still maintains (today 5.4.12 and 6.2.2): the Joomla installer refuses an older site and says which version it needs.
 YOOtheme Pro 5.0.59 and older have a critical security hole of their own (CVE-2026-154967: anyone
 can run code on the server), so update it first. The plugin does not block older versions, but it is
 no longer tested on them.
