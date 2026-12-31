@@ -218,7 +218,7 @@ Result 2026-12-13 (0.7.0-dev, same stacks): WordPress 141/141, Joomla 144/144 wi
 trigger `api`, schedule and unknown keys refused) and `consent` (a site-registered consent
 manager: the modal waits for its banner, storage falls back to the session). The fixtures add the
 server-side hook as a site would: WordPress `mu-plugins/popups-e2e-gate.php` (delete it after the
-run), Joomla a system plugin `popupse2egate` (removed by `cleanup`). Counter-check: with the hook
+run, and the picture `popups-e2e-image.svg` in the site's root, which Joomla's `cleanup` removes too), Joomla a system plugin `popupse2egate` (removed by `cleanup`). Counter-check: with the hook
 removed the popup "gated" is rendered again, on both.
 Result 2026-12-13 (external link warning, 0.8.0-dev, same stacks): WordPress 153/153, Joomla 156/156
 with the page `external` (asks before another site, shows the host, Stay keeps the page, Continue

@@ -145,6 +145,10 @@ $pages['external'] = $upsert('popups-e2e-external', 'Popups e2e external links',
 $pages['v07'] = $upsert('popups-e2e-v07', 'Popups e2e 0.7', $page($v07(wp_timezone())));
 $pages['consent'] = $upsert('popups-e2e-consent', 'Popups e2e consent', $page($consent));
 
+// The picture of the page "links" is a real file with a size of its own. It was a missing one: WebKit gives a picture it has
+// not asked for yet no box at all, and the link around it then cannot be clicked ("element is not visible", for 30 s).
+file_put_contents(ABSPATH . 'popups-e2e-image.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40" viewBox="0 0 120 40"><rect width="120" height="40" fill="#4f5bf0"/></svg>');
+
 // The documented filter, as a site would add it. Delete the file after the run (see README).
 $gate = WP_CONTENT_DIR . '/mu-plugins/popups-e2e-gate.php';
 wp_mkdir_p(dirname($gate));
@@ -328,7 +332,7 @@ $scenarios03 = [
     // this page), and page#key on arrival. Tall spacer: uk-scroll must not jump to the top.
     'links' => [$host,
         $node('button', [], [$node('button_item', ['content' => 'Open via button', 'link' => '#popups-link-a'])]),
-        $node('image', ['image' => '/popups-e2e-image.svg', 'image_alt' => 'Open via image', 'link' => '#popups-link-a']),
+        $node('image', ['image' => '/popups-e2e-image.svg', 'image_width' => 120, 'image_height' => 40, 'image_alt' => 'Open via image', 'link' => '#popups-link-a']),
         $node('panel', ['title' => 'Open via panel', 'content' => 'Panel card', 'link' => '#popups-link-a', 'panel_link' => true]),
         $html('<div style="height: 1500px"></div><a href="#popups-link-a" uk-scroll class="scroll-link">Scroll link</a> <a href="#" class="self-link">Self link</a> <a href="#popups-e2e-nothing" class="plain-anchor">Plain anchor</a>'),
         $popup(['title' => 'Linked popup', 'trigger' => 'click', 'popup_key' => 'link-a'], [$headline('E2E-LINKED')]),
