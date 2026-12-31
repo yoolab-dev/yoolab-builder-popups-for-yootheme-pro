@@ -54,6 +54,10 @@ final class Page
                 'popups event=page.context_failed error="%s"',
                 addcslashes(get_class($e) . ': ' . $e->getMessage(), '"\\'),
             ));
+
+            // Nobody can say whether the CMS refuses this page to the visitor: it counts as refused, so a popup chosen
+            // for certain places stays out of it. Popups shown everywhere are not affected.
+            return self::$current = new self(locked: true);
         }
 
         return self::$current = new self();
