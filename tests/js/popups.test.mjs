@@ -176,7 +176,7 @@ test('validEventName', async () => {
 });
 
 // --- M5 ----------------------------------------------------------------------------------------
-import { analyticsAllowed, countryAllowed, countryFromTrace, needsCountry, sendAnalytics } from '../../modules/popups/assets/popups.js';
+import { analyticsAllowed, countryAllowed, countryFromTrace, lookupCountry, needsCountry, sendAnalytics } from '../../modules/popups/assets/popups.js';
 import { enqueue } from '../../modules/popups/assets/popups.js';
 
 test('countryAllowed: show list, hide list, unknown country', () => {
@@ -201,6 +201,39 @@ test('countryFromTrace reads loc= and ignores unknown codes', () => {
   assert.equal(countryFromTrace('loc=T1\n'), null, 'Tor');
   assert.equal(countryFromTrace('<html>not a trace</html>'), null);
   assert.equal(countryFromTrace(undefined), null);
+});
+
+test('lookupCountry: an answer may be kept for the session, a lookup that broke may not', async () => {
+  const answer = (status, body) => async () => new Response(body, { status });
+  assert.deepEqual(await lookupCountry(answer(200, 'fl=1\nip=203.0.113.9\nloc=BR\n'), 50), { country: 'BR', settled: true });
+  assert.deepEqual(await lookupCountry(answer(200, 'loc=XX\n'), 50), { country: null, settled: true }, 'Cloudflare does not know');
+  assert.deepEqual(await lookupCountry(answer(404, 'Not found'), 50), { country: null, settled: true }, 'not behind Cloudflare');
+  assert.deepEqual(await lookupCountry(answer(500, 'loc=BR\n'), 50), { country: null, settled: true }, 'an error page is not read');
+  // Firefox and Safari end the lookup like this when the visitor leaves the page: the next page must ask again.
+  const left = async () => { throw new TypeError('NetworkError when attempting to fetch resource.'); };
+  assert.deepEqual(await lookupCountry(left, 50), { country: null, settled: false });
+  const cut = async () => ({ ok: true, text: async () => { throw new TypeError('Load failed'); } });
+  assert.deepEqual(await lookupCountry(cut, 50), { country: null, settled: false }, 'the answer began, its text never came');
+});
+
+test('lookupCountry: asks the same origin, uncached and without cookies, and gives up at its own limit', async () => {
+  let asked;
+  const silent = (url, init) => {
+    asked = { url, cache: init.cache, credentials: init.credentials };
+    return new Promise((_, reject) => { init.signal.addEventListener('abort', () => reject(init.signal.reason)); });
+  };
+  const started = Date.now();
+  assert.deepEqual(await lookupCountry(silent, 20), { country: null, settled: true }, 'too slow counts as unknown for the session');
+  assert.ok(Date.now() - started < 1000, 'the limit ended it');
+  assert.deepEqual(asked, { url: '/cdn-cgi/trace', cache: 'no-store', credentials: 'omit' });
+});
+
+test('lookupCountry: an answer in time stops the clock', async () => {
+  let signal;
+  const fast = async (url, init) => { signal = init.signal; return new Response('loc=PT\n'); };
+  assert.deepEqual(await lookupCountry(fast, 20), { country: 'PT', settled: true });
+  await new Promise((done) => { setTimeout(done, 60); });
+  assert.equal(signal.aborted, false);
 });
 
 test('analyticsAllowed follows the statistics category', () => {

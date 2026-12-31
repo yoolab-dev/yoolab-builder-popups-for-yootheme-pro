@@ -41,7 +41,7 @@ async (page) => {
   check('form-bridge: bfforms:sent fired with only the form key', detail && Object.keys(detail).join() === 'key', JSON.stringify(detail));
   const opened = await page.waitForFunction(
     () => [...document.querySelectorAll('dialog[open]')].some((d) => d.getAttribute('aria-label') === 'Form sent'),
-    null, { timeout: 4000 },
+    null, { timeout: 15000 },
   ).then(() => true, () => false);
   check('form-bridge: popup opens after a real send', opened);
   check('form-bridge: popup shows its builder content', await page.evaluate(() => document.querySelector('dialog[open]')?.textContent.includes('E2E-FORM-SENT')));

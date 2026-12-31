@@ -66,3 +66,40 @@ it('matches a pasted URL with percent-encoded characters', function () {
         ->and($rules->allows(UrlRules::pathFromRequestUri('/caf%C3%A9/menu/')))->toBeFalse()
         ->and($rules->allows('/cafe/'))->toBeFalse();
 });
+
+it('is empty only without any rule', function (string $show, string $hide, bool $empty) {
+    expect((new UrlRules($show, $hide))->isEmpty())->toBe($empty);
+})->with([
+    'none' => ['', '', true],
+    'only notes and empty lines' => ["# a note\n\n   ", '#x', true],
+    'a show rule' => ['/shop', '', false],
+    'a hide rule' => ['', '/shop', false],
+    'both' => ['/shop', '/cart', false],
+]);
+
+it('reads a line as a note only when it starts with #', function () {
+    $rules = new UrlRules("  # /hidden-note\n/tag/c#\n/after-the-note", '');
+
+    expect($rules->shows('/hidden-note'))->toBeFalse()
+        ->and($rules->shows('/tag/c#'))->toBeTrue()
+        ->and($rules->shows('/after-the-note'))->toBeTrue();
+});
+
+it('reads a full URL without a path as the front page', function () {
+    $rules = new UrlRules('https://example.com', '');
+
+    expect($rules->shows('/'))->toBeTrue()
+        ->and($rules->shows('/shop'))->toBeFalse()
+        ->and($rules->showsEverywhere())->toBeFalse();
+});
+
+it('shows everywhere with one star or two', function (string $show, bool $everywhere) {
+    expect((new UrlRules($show, ''))->showsEverywhere())->toBe($everywhere);
+})->with([
+    'one star' => ['*', true],
+    'a slash and a star' => ['/*', true],
+    'two stars' => ['/**', true],
+    'among others' => ["/shop\n/**", true],
+    'a folder' => ['/shop/*', false],
+    'none' => ['', false],
+]);

@@ -2,6 +2,42 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.11.1] - 2026-12-31
+
+### Changed
+
+- **WordPress 7.2 or newer is required** (it was 6.7): only the newest WordPress version is supported from now on. A site
+  below it keeps the version it has and gets no more updates of this plugin, security fixes included, until WordPress is
+  updated.
+- **Joomla: the minimum is now the latest patch of each line that Joomla still maintains, today 5.4.12 on Joomla 5 and 6.2.2
+  on Joomla 6.** Until now the installer looked at PHP only, and the update file offered each release to every Joomla 5 and 6.
+  Now the installer refuses a site below the minimum of its own line and says which version the site runs and which one it
+  needs. A site on Joomla 5.4 or 6.2 below those patches keeps the plugin it has and gets no more updates, security fixes
+  included, until it updates Joomla.
+- **Joomla:** the update is no longer offered to a site on Joomla 5.0 to 5.3 or on Joomla 6.0 or 6.1, lines Joomla no longer
+  maintains; the update file names Joomla 5.4 and Joomla 6.2 or newer only. Such a site keeps the plugin it has, too.
+- The code is now checked against WordPress's and Joomla's own code, on both Joomla lines, and for functions they have
+  deprecated; it was checked against signatures written by hand. Where Joomla promises less than those signatures did, the
+  code now checks what it gets. Nothing changes on your site.
+- Development: the unit tests are now tested themselves. `composer mutate` puts some 1700 small faults into the core and the
+  update notice, one at a time, and fails when the tests notice fewer than 81 % of them. Nothing changes on your site.
+- Development: the browser tests now use the keyboard and axe-core on a page without the plugin and with it, with every
+  popup closed and each one open, in Chrome, Firefox and WebKit. They run on five sites, two of them on the newest PHP,
+  where they fail when PHP reports anything about the plugin. A deprecation or a notice fails the unit tests on every PHP,
+  and the images of the test lab get their updates like every other dependency. Nothing changes on your site.
+
+### Fixed
+
+- **A popup hidden from certain pages could show there when the plugin could not find out which page is shown** (a database
+  error at that moment, for example). Without the page's type, category, tags and language, no "hide on" rule matched. Such
+  a page now counts like one the CMS refuses to the visitor: popups chosen for certain places stay out of it, popups shown
+  everywhere are not affected. The failure is written to the PHP error log, as before.
+- **Firefox and Safari: a visitor who went on to the next page while their country was being looked up counted as "country
+  unknown" for the rest of the visit.** A popup hidden in certain countries could then show there, and a popup for certain
+  countries stayed closed. The next page now asks again. The same holds for a lookup that fails for another reason (offline,
+  blocked): it is tried again on the next page, where it was remembered as unknown. An answer that names no country, and a
+  lookup slower than 1.5 seconds, still count as unknown for the visit, as before.
+
 ## [0.11.0] - 2026-12-30
 
 **This version needs PHP 8.4 or newer.** On Joomla, look under *System → System Information*; on WordPress, under

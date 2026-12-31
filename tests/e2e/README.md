@@ -4,7 +4,7 @@ Browser checks run with `playwright-cli run-code` against a local Docker Compose
 YOOtheme Pro (not part of this repository: YOOtheme Pro is commercial). The commands assume
 `SANDBOX` points at its compose directory, compose project `yootheme-lab`, services `wordpress`
 (http://localhost:8080), `wp-cli` (profile `tools`), `joomla` (http://localhost:8090) and
-`joomla-db`. Headless, own session `popups-e2e`,
+`joomla-db`. Headless, a session of its own per run,
 scoped to this repository by `.playwright/`.
 
 ```bash
@@ -28,14 +28,56 @@ tests/e2e/run.sh
 
 ## Lab, faults and updates
 
-`tests/e2e/lab/setup.sh` starts WordPress (:8880), Joomla 6 (:8881) and Joomla 5.4 (:8882) on PHP 8.4 with YOOtheme Pro.
+`tests/e2e/lab/setup.sh` starts five sites with YOOtheme Pro: WordPress (:8880), Joomla 6 (:8881) and Joomla 5.4 (:8882) on
+PHP 8.4, and on the newest PHP of the official images WordPress (:8883, PHP 8.6) and Joomla 6 (:8884, PHP 8.5). The last two
+report everything PHP has to say (`E_ALL`), deprecations and notices included; the others keep their images' shorter list, as
+real sites do.
 
-- `faults.sh [wordpress|joomla|joomla54|all]` makes methods throw, then removes each PHP file and cuts it in half. The page
-  must answer with its own content and without the text of popups for other visitors.
-- `upgrade.sh`, same arguments: the published 0.10.3, the zip in `dist/` over it, then a made-up later version through each
-  CMS's own updater, which must refuse a zip that does not match its checksum.
+- `sites.sh [all|"<site> <site>..."]` builds the zips and runs all suites of the lab, the sites at the same time
+  (`wordpress joomla joomla54 wordpress-php86 joomla-php85`): `run.sh popups` and `run.sh picker` in the browser named by
+  `BROWSER`, then `run.sh a11y` (below); `stored-text.sh` and `faults.sh` need no browser, so they run in Chrome's run only. A run in which Chrome lost a file of
+  the site to a change in this machine's network (`net::ERR_NETWORK_CHANGED`: a Docker container started or stopped) is void:
+  `sites.sh` says so and runs both browser suites again. No other failure is repeated. The run fails when PHP reports anything
+  about the plugin (its files, its name); what PHP says about other code is printed as a note.
+- `faults.sh`, same arguments, makes methods throw, then removes each PHP file and cuts it in half. The page must answer with
+  its own content and without the text of popups for other visitors. PHP must report no deprecation about the plugin
+  meanwhile: a damaged file explains a warning, never a deprecation.
+- `upgrade.sh [wordpress|joomla|joomla54|all]`: the published 0.11.0, on Joomla the zip in `dist/` refused while the site says
+  it runs one patch below the minimum of its line (6.2.1, 5.4.11), then that zip over the release, then a made-up later
+  version through each CMS's own updater, which must refuse a zip that does not match its checksum.
 - `article-list.sh [joomla|joomla54|all]`: the "Site-wide popups" article is on Joomla's list of articles, on a site that
   comes from 0.10.3 (where it is missing) and on a new one, and in the trash after the plugin is removed.
+
+## Keyboard and assistive technology
+
+`a11y.e2e.js` (axe-core 4.14.1 from `npm ci`, every rule; the Tab key; desktop and 390 px wide) works on the test page
+"a11y": buttons and links that open a modal popup, a second popup linked from inside the first, and a bar. `sites.sh` runs
+it twice per site and browser:
+
+1. **With the plugin off.** The page as the theme alone draws it is the measure. What axe finds there is the theme's or
+   the content's: printed as a note, not counted.
+2. **With the plugin on**, compared with that measure and with itself:
+   - *closed*: Tab reaches the same elements in the same order, the focus shows on each as before, axe finds nothing
+     more, no dialog is in the page;
+   - *a modal popup, opened with Enter on its button or link*: the dialog has the name given in the builder and its close
+     button has one (both asked by role, as a screen reader does); the focus moves in; Tab and Shift+Tab stay inside, on
+     the close button and the links, and the focus shows on each; nothing behind takes the focus; axe finds nothing
+     more than with the popup closed; Escape and the close button close it and the focus is back on what opened it;
+   - *a bar*: not modal, the focus stays on the button that opened it, the page behind is still in use, Tab goes on
+     through the page and into the bar, Shift+Tab goes back out of it, Escape closes it only from inside;
+   - *a modal popup above the open bar*: Tab stays in the modal one, neither the page nor the bar takes the focus,
+     Escape closes the modal one only;
+   - *a popup opened from inside another*: the second takes the place of the first (never two modal dialogs), and after
+     it closes the focus is back on what opened the first;
+   - *closed again*: the dialogs stay in the page, nothing in them takes the focus, axe finds nothing more.
+
+What axe-core does not do, and the suite therefore asks itself: it has no rule for the name of a native `<dialog>`
+(`aria-dialog-name` looks at `role="dialog"` only), and with a modal dialog open it leaves a focusable element inside
+`aria-hidden` for review instead of counting it. Known defects go into `known` at the top of the file, with the reason:
+none today. Not covered: a real screen reader, and Safari itself (WebKit on Linux is not Safari).
+
+The plugin puts the focus on what opened a popup when the browser tells that the dialog closed, a frame after it did. The
+suite waits for the plugin's `popups:close` before the next key, as a visitor's next key comes later too.
 
 ## Form Bridge end to end (WordPress and Joomla)
 
@@ -65,6 +107,11 @@ the conversion was saved; no notification mail reached `/tmp/joomla-mail.eml` th
 visitor (REST API, feeds, the page) and fails when the text of a restricted popup is in the answer. Plain
 requests, no browser. Version 0.10.1 fails, 0.10.2 passes (2026-12-28: WordPress 7.2, Joomla 6.2.2 and
 5.4.12, YOOtheme 5.0.60, also with YOOtheme off).
+
+On Joomla `sites.sh` runs it a second time as `stored-text.sh joomla <base url> as-stored`, with YOOtheme's system plugin
+switched off for that moment: Joomla then prints an article's text as it is stored and hands it to the plugin's content
+handler (`onContentPrepare`). With YOOtheme on, YOOtheme draws the page from the database and no request of any suite
+reaches that handler: until 2026-12-31 a handler that returned the text as it got it passed every check.
 
 ## Rule pick lists in the customizer (WordPress and Joomla)
 
@@ -171,7 +218,7 @@ Result 2026-12-13 (0.7.0-dev, same stacks): WordPress 141/141, Joomla 144/144 wi
 trigger `api`, schedule and unknown keys refused) and `consent` (a site-registered consent
 manager: the modal waits for its banner, storage falls back to the session). The fixtures add the
 server-side hook as a site would: WordPress `mu-plugins/popups-e2e-gate.php` (delete it after the
-run), Joomla a system plugin `popupse2egate` (removed by `cleanup`). Counter-check: with the hook
+run, and the picture `popups-e2e-image.svg` in the site's root, which Joomla's `cleanup` removes too), Joomla a system plugin `popupse2egate` (removed by `cleanup`). Counter-check: with the hook
 removed the popup "gated" is rendered again, on both.
 Result 2026-12-13 (external link warning, 0.8.0-dev, same stacks): WordPress 153/153, Joomla 156/156
 with the page `external` (asks before another site, shows the host, Stay keeps the page, Continue

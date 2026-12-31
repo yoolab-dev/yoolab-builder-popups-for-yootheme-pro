@@ -1,7 +1,7 @@
 === Yoolab Builder Popups for YOOtheme Pro ===
 Contributors: adioskid
 Tags: popup, modal, yootheme, exit intent, accessibility
-Requires at least: 6.7
+Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.4
 Stable tag: {{VERSION}}
@@ -71,6 +71,11 @@ Versions up to 0.9.1 installed into `wp-content/plugins/popups`. This one uses t
 Delete the older copy only while the new one is active. Otherwise the Site-wide popups page goes to the trash; restore it from there.
 
 == Changelog ==
+
+= 0.11.1 =
+* Changed: WordPress 7.2 or newer is required.
+* Fixed: a popup hidden from certain pages could show there when the plugin could not find out which page is shown, after a database error for example. Such a page now counts like one the visitor may not see.
+* Fixed: in Firefox and Safari, a visitor who went on to the next page while their country was being looked up counted as "country unknown" for the rest of the visit. The next page now asks again.
 
 = 0.11.0 =
 * Changed: PHP 8.4 or newer is required.

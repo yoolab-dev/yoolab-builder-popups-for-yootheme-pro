@@ -252,6 +252,29 @@ export const countryFromTrace = (text) => {
   return loc && loc !== 'XX' && loc !== 'T1' ? loc : null;
 };
 
+/**
+ * Asks Cloudflare's /cdn-cgi/trace for the country, with a time limit. `settled` says whether the outcome may be kept for
+ * the session: an answer may (a country, or a page that names none: not behind Cloudflare), and so may our own limit.
+ * A lookup that ends in an error may not: Firefox and Safari end it that way when the visitor leaves the page meanwhile,
+ * and "unknown" kept for the whole visit would open a popup in a country it is hidden from. The next page asks again.
+ * @param {(url: string, init: RequestInit) => Promise<{ ok: boolean, text: () => Promise<string> }>} ask
+ * @param {number} limit milliseconds
+ * @returns {Promise<{ country: string | null, settled: boolean }>}
+ */
+export const lookupCountry = async (ask, limit) => {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), limit);
+  try {
+    const res = await ask('/cdn-cgi/trace', { cache: 'no-store', credentials: 'omit', signal: abort.signal });
+    clearTimeout(timer);
+    return { country: res.ok ? countryFromTrace(await res.text()) : null, settled: true };
+  } catch {
+    // Offline, blocked, left behind or too slow: unknown country.
+    clearTimeout(timer);
+    return { country: null, settled: abort.signal.aborted };
+  }
+};
+
 /** Analytics may be sent when there is no consent manager, or when "statistics" was accepted. */
 export const analyticsAllowed = (consent) => {
   if (!consent || typeof consent.hasConsent !== 'function') return true;
@@ -905,7 +928,7 @@ let countryLookup = null;
 /**
  * The visitor's country, looked up once per page: a <meta name="popups-country"> added by an
  * edge worker, else Cloudflare's /cdn-cgi/trace (same origin, never cached). Kept for the session
- * only when storage is allowed. Resolves to null when it cannot be told.
+ * only when storage is allowed and the lookup came to an end (lookupCountry). Resolves to null when it cannot be told.
  */
 function visitorCountry(storageOk) {
   countryLookup ??= (async () => {
@@ -914,18 +937,8 @@ function visitorCountry(storageOk) {
     const session = storageOk ? safe(() => window.sessionStorage) : null;
     const cached = safe(() => session?.getItem(COUNTRY_KEY));
     if (cached) return cached === '-' ? null : cached;
-    /** @type {string | null} */
-    let country = null;
-    try {
-      const abort = new AbortController();
-      const timer = setTimeout(() => abort.abort(), TRACE_TIMEOUT_MS);
-      const res = await fetch('/cdn-cgi/trace', { cache: 'no-store', credentials: 'omit', signal: abort.signal });
-      clearTimeout(timer);
-      if (res.ok) country = countryFromTrace(await res.text());
-    } catch {
-      // Not behind Cloudflare, offline or blocked: unknown country.
-    }
-    safe(() => session?.setItem(COUNTRY_KEY, country ?? '-'));
+    const { country, settled } = await lookupCountry((url, init) => fetch(url, init), TRACE_TIMEOUT_MS);
+    if (settled) safe(() => session?.setItem(COUNTRY_KEY, country ?? '-'));
     return country;
   })();
   return countryLookup;

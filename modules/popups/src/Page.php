@@ -54,6 +54,10 @@ final class Page
                 'popups event=page.context_failed error="%s"',
                 addcslashes(get_class($e) . ': ' . $e->getMessage(), '"\\'),
             ));
+
+            // Nobody can say whether the CMS refuses this page to the visitor: it counts as refused, so a popup chosen
+            // for certain places stays out of it. Popups shown everywhere are not affected.
+            return self::$current = new self(locked: true);
         }
 
         return self::$current = new self();
@@ -82,9 +86,7 @@ final class Page
             $id = $object->ID;
             $found = wp_get_post_terms($object->ID, get_object_taxonomies($object->post_type));
             foreach (is_array($found) ? $found : [] as $term) {
-                if ($term instanceof \WP_Term) {
-                    $terms = [...$terms, $term->slug, "{$term->taxonomy}:{$term->slug}"];
-                }
+                $terms = [...$terms, $term->slug, "{$term->taxonomy}:{$term->slug}"];
             }
         } elseif ($object instanceof \WP_Post && is_home()) {
             // The posts page ("Blog", `page_for_posts`) is a page but not a singular view: it can
@@ -121,42 +123,42 @@ final class Page
         $option = $input->getCmd('option');
         $view = $input->getCmd('view');
         $id = $input->getInt('id');
-        $language = self::normaliseLanguage($app->getLanguage()->getTag());
+        $language = self::normaliseLanguage($app->getLanguage()?->getTag());
         $locked = self::refused($app->getHeaders());
 
         if ($option !== 'com_content') {
             return new self(str_starts_with($option, 'com_') ? substr($option, 4) : null, [], $language, locked: $locked);
         }
 
-        $db = \Joomla\CMS\Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);
+        $db = JoomlaDb::open();
         $terms = [];
 
         if ($view === 'article' && $id > 0) {
-            $query = $db->createQuery()
-                ->select($db->quoteName(['c.id', 'c.alias']))
-                ->from($db->quoteName('#__content', 'a'))
-                ->join('INNER', $db->quoteName('#__categories', 'c'), $db->quoteName('c.id') . ' = ' . $db->quoteName('a.catid'))
-                ->where($db->quoteName('a.id') . ' = :id')
+            $query = $db->query()
+                ->select($db->names(['c.id', 'c.alias']))
+                ->from($db->name('#__content', 'a'))
+                ->join('INNER', $db->name('#__categories', 'c'), $db->name('c.id') . ' = ' . $db->name('a.catid'))
+                ->where($db->name('a.id') . ' = :id')
                 ->bind(':id', $id, \Joomla\Database\ParameterType::INTEGER);
-            $terms = self::idsAndAliases($db->setQuery($query)->loadObjectList(), 'category');
+            $terms = self::idsAndAliases($db->rows($query), 'category');
 
             $typeAlias = 'com_content.article';
-            $query = $db->createQuery()
-                ->select($db->quoteName(['t.id', 't.alias']))
-                ->from($db->quoteName('#__contentitem_tag_map', 'm'))
-                ->join('INNER', $db->quoteName('#__tags', 't'), $db->quoteName('t.id') . ' = ' . $db->quoteName('m.tag_id'))
-                ->where($db->quoteName('m.type_alias') . ' = :type')
-                ->where($db->quoteName('m.content_item_id') . ' = :item')
+            $query = $db->query()
+                ->select($db->names(['t.id', 't.alias']))
+                ->from($db->name('#__contentitem_tag_map', 'm'))
+                ->join('INNER', $db->name('#__tags', 't'), $db->name('t.id') . ' = ' . $db->name('m.tag_id'))
+                ->where($db->name('m.type_alias') . ' = :type')
+                ->where($db->name('m.content_item_id') . ' = :item')
                 ->bind(':type', $typeAlias)
                 ->bind(':item', $id, \Joomla\Database\ParameterType::INTEGER);
-            $terms = [...$terms, ...self::idsAndAliases($db->setQuery($query)->loadObjectList(), 'tag')];
+            $terms = [...$terms, ...self::idsAndAliases($db->rows($query), 'tag')];
         } elseif ($view === 'category' && $id > 0) {
-            $query = $db->createQuery()
-                ->select($db->quoteName(['id', 'alias']))
-                ->from($db->quoteName('#__categories'))
-                ->where($db->quoteName('id') . ' = :id')
+            $query = $db->query()
+                ->select($db->names(['id', 'alias']))
+                ->from($db->name('#__categories'))
+                ->where($db->name('id') . ' = :id')
                 ->bind(':id', $id, \Joomla\Database\ParameterType::INTEGER);
-            $terms = self::idsAndAliases($db->setQuery($query)->loadObjectList(), 'category');
+            $terms = self::idsAndAliases($db->rows($query), 'category');
         }
 
         return new self($view !== '' ? $view : null, self::lower($terms), $language, locked: $locked);
@@ -166,12 +168,13 @@ final class Page
      * Joomla answers an article the visitor may not read, and every page of a site that is offline,
      * with a normal page and an error status.
      *
-     * @param array<int, array{name: string, value: string}> $headers
+     * @param array<mixed> $headers Joomla promises a list and no more: each one is read as [name, value]
      */
     private static function refused(array $headers): bool
     {
         foreach ($headers as $header) {
-            if (strtolower($header['name']) === 'status' && (int) $header['value'] >= 400) {
+            $header = Typed::map($header);
+            if (strtolower(Typed::string($header['name'] ?? '')) === 'status' && (int) Typed::string($header['value'] ?? '') >= 400) {
                 return true;
             }
         }

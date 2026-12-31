@@ -51,6 +51,17 @@ $page = static fn(array $elements): string => '<!-- ' . wp_json_encode(
 $host = $headline('Host page content');
 $pages = [];
 
+// A second administrator, for the popups suite. The picker suite logs in as "admin" at the same moment, and WordPress keeps
+// the sessions of one user in one row: of two logins at once, one loses its session (10 of 10 times when tried).
+if (!username_exists('popups-e2e-admin')) {
+    $second = wp_insert_user(['user_login' => 'popups-e2e-admin', 'user_pass' => 'yootheme-local-123', 'user_email' => 'popups-e2e-admin@example.test', 'role' => 'administrator']);
+
+    if (is_wp_error($second)) {
+        fwrite(STDERR, 'second administrator: ' . $second->get_error_message() . "\n");
+        exit(1);
+    }
+}
+
 // Delay trigger, once per session; content includes a text field and an image (lazy via <template>).
 $pages['delay'] = $upsert('popups-e2e-delay', 'Popups e2e Delay', $page([
     $host,
@@ -134,6 +145,10 @@ $pages['external'] = $upsert('popups-e2e-external', 'Popups e2e external links',
 $pages['v07'] = $upsert('popups-e2e-v07', 'Popups e2e 0.7', $page($v07(wp_timezone())));
 $pages['consent'] = $upsert('popups-e2e-consent', 'Popups e2e consent', $page($consent));
 
+// The picture of the page "links" is a real file with a size of its own. It was a missing one: WebKit gives a picture it has
+// not asked for yet no box at all, and the link around it then cannot be clicked ("element is not visible", for 30 s).
+file_put_contents(ABSPATH . 'popups-e2e-image.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40" viewBox="0 0 120 40"><rect width="120" height="40" fill="#4f5bf0"/></svg>');
+
 // The documented filter, as a site would add it. Delete the file after the run (see README).
 $gate = WP_CONTENT_DIR . '/mu-plugins/popups-e2e-gate.php';
 wp_mkdir_p(dirname($gate));
@@ -145,6 +160,25 @@ $pages['bar'] = $upsert('popups-e2e-bar', 'Popups e2e Bar', $page([
     $html('<button type="button" class="page-button">Page button</button>'),
     $popup(['title' => 'Cookie-free notice', 'layout' => 'bar-bottom', 'trigger' => 'load', 'frequency' => 'always'], [
         $headline('E2E-BAR-CONTENT'),
+    ]),
+]));
+
+// Accessibility (a11y.e2e.js): links before and after the openers, a modal popup with a link to a second one, and a bar.
+// Every popup opens by a click only: with the plugin off the page has the same links and buttons.
+$pages['a11y'] = $upsert('popups-e2e-a11y', 'Popups e2e Accessibility', $page([
+    $host,
+    $html('<p><a href="#tm-main" class="a11y-before">Before</a> <button type="button" class="uk-button uk-button-default a11y-open" data-popups-open="popups-a11y-offer">Open the offer</button> <a href="#popups-a11y-offer" class="a11y-link">Offer link</a> <button type="button" class="uk-button uk-button-default a11y-notice" data-popups-open="popups-a11y-notice">Open the notice</button> <a href="#tm-main" class="a11y-after">After</a></p>'),
+    $popup(['title' => 'A11y offer', 'trigger' => 'click', 'popup_key' => 'a11y-offer'], [
+        $headline('E2E-A11Y-OFFER'),
+        $html('<p><a href="#popups-a11y-more" class="a11y-swap">More about it</a> <a href="#tm-main" class="a11y-inside">A link inside</a></p>'),
+    ]),
+    $popup(['title' => 'A11y more', 'trigger' => 'click', 'popup_key' => 'a11y-more'], [
+        $headline('E2E-A11Y-MORE'),
+        $html('<p><a href="#tm-main" class="a11y-more-link">A link in the second</a></p>'),
+    ]),
+    $popup(['title' => 'A11y notice', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'a11y-notice'], [
+        $headline('E2E-A11Y-NOTICE'),
+        $html('<p><a href="#tm-main" class="a11y-notice-link">A link in the notice</a></p>'),
     ]),
 ]));
 
@@ -298,7 +332,7 @@ $scenarios03 = [
     // this page), and page#key on arrival. Tall spacer: uk-scroll must not jump to the top.
     'links' => [$host,
         $node('button', [], [$node('button_item', ['content' => 'Open via button', 'link' => '#popups-link-a'])]),
-        $node('image', ['image' => '/popups-e2e-image.svg', 'image_alt' => 'Open via image', 'link' => '#popups-link-a']),
+        $node('image', ['image' => '/popups-e2e-image.svg', 'image_width' => 120, 'image_height' => 40, 'image_alt' => 'Open via image', 'link' => '#popups-link-a']),
         $node('panel', ['title' => 'Open via panel', 'content' => 'Panel card', 'link' => '#popups-link-a', 'panel_link' => true]),
         $html('<div style="height: 1500px"></div><a href="#popups-link-a" uk-scroll class="scroll-link">Scroll link</a> <a href="#" class="self-link">Self link</a> <a href="#popups-e2e-nothing" class="plain-anchor">Plain anchor</a>'),
         $popup(['title' => 'Linked popup', 'trigger' => 'click', 'popup_key' => 'link-a'], [$headline('E2E-LINKED')]),

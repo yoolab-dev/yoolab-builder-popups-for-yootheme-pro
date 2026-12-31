@@ -34,3 +34,11 @@ it('throws away what a broken popup had already printed', function () {
         ->and(ob_get_level())->toBe($level)
         ->and((string) file_get_contents($this->log))->toContain('"where":"test"')->not->toContain('members only');
 });
+
+it('puts what was printed before what was returned', function () {
+    expect(Contained::html('test', function (): string {
+        echo 'printed, ';
+
+        return 'returned';
+    }))->toBe('printed, returned');
+});

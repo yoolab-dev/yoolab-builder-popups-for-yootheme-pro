@@ -12,6 +12,14 @@ async (page) => {
   const results = [];
   const check = (name, pass, detail = '') => results.push({ name, pass: !!pass, detail: String(detail) });
   const isJoomla = !!urls;
+  // What must happen is waited for this long: the sites are tested side by side, and an answer can take seconds on a busy machine.
+  const LONG = 15000;
+  // Waits until the test is true, or gives up: the check that follows decides.
+  const until = async (test, timeout = LONG) => {
+    for (const end = Date.now() + timeout; Date.now() < end; await page.waitForTimeout(50)) {
+      if (await test().catch(() => false)) return;
+    }
+  };
 
   if (!login) {
     check('picker: needs POPUPS_E2E_LOGIN (an administrator)', false);
@@ -24,12 +32,21 @@ async (page) => {
     await page.goto(`${base}/administrator/index.php`);
     await page.fill('input[name="username"]', user);
     await page.fill('input[name="passwd"]', password);
-    await Promise.all([page.waitForLoadState('load'), page.click('#btn-login-submit')]);
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('#btn-login-submit')]);
   } else {
     await page.goto(`${base}/wp-login.php`);
-    await page.fill('#user_login', user);
-    await page.fill('#user_pass', password);
-    await Promise.all([page.waitForLoadState('load'), page.click('#wp-submit')]);
+    // WordPress puts the focus into the name field 200 ms after it printed the form. In Firefox and WebKit a focus that moves
+    // between the two steps of a fill sends the password into the name field: the password field stays empty, the browser
+    // asks for it and sends nothing. So the form is filled after that moment, and it must hold what was typed.
+    await page.waitForFunction(() => document.activeElement?.id === 'user_login', null, { timeout: LONG }).catch(() => {});
+    let typed = false;
+    for (let attempt = 0; attempt < 3 && !typed; attempt++) {
+      await page.fill('#user_login', user);
+      await page.fill('#user_pass', password);
+      typed = await page.evaluate(([name, word]) => document.querySelector('#user_login').value === name && document.querySelector('#user_pass').value === word, [user, password]);
+    }
+    if (!typed) throw new Error('the login form does not hold what was typed');
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('#wp-submit')]);
   }
 
   page.on('dialog', (d) => d.accept());
@@ -39,8 +56,8 @@ async (page) => {
   for (let attempt = 0; attempt < 3 && !ready; attempt++) {
     await page.evaluate(() => sessionStorage.clear()).catch(() => {});
     await page.goto(base + (customizer ?? '/wp-admin/admin-ajax.php?action=yootheme&yootheme=customizer')).catch(() => {});
-    for (let i = 0; i < 30 && !ready; i++) {
-      await page.waitForTimeout(500);
+    for (let i = 0; i < 150 && !ready; i++) {
+      await page.waitForTimeout(100);
       ready = await page.evaluate(() => !!(window.$fields?.FieldPopupsPicker && window.yootheme?.http && window.Vue)).catch(() => false);
     }
   }
@@ -137,12 +154,26 @@ async (page) => {
 
   const input = page.locator('#popups-picker-e2e input[role="combobox"]');
   const value = () => page.evaluate(() => window.popupsPickerE2E.value.slice());
+  // The field tells screen readers how many matches came back; the text is empty while it searches.
+  const answered = () => until(() => page.evaluate(() => /: \d+/.test(document.querySelector('#popups-picker-e2e [data-popups-picker="status"]').textContent)));
+  const texts = () => page.evaluate(() => [...document.querySelectorAll('#popups-picker-e2e [role="option"]')].map((o) => o.textContent.toLowerCase()));
   check('field: combobox with list autocomplete', (await input.getAttribute('aria-autocomplete')) === 'list');
 
+  // Enter while the list still shows the answer to an older search must pick nothing. On a busy machine the answer to the new
+  // search came before the key, and Enter rightly picked from it. So the choices of the empty search are listed first (what a
+  // too-early Enter would pick from), and the answer to the typed search is held back until the key was pressed.
   await input.click();
+  await answered();
+  let pressed;
+  const untilPressed = new Promise((resolve) => { pressed = resolve; });
+  const typedSearch = (u) => /popups(%2F|\/)options/.test(u.href) && /[?&]search=[^&]+/.test(u.search);
+  const held = async (route) => { await untilPressed; await route.continue().catch(() => {}); };
+  await page.route(typedSearch, held);
+  const choices = await texts();
   await input.fill(term);
   await input.press('Enter');
-  check('field: Enter before the search answers picks nothing', (await value()).length === 0);
+  check('field: Enter before the search answers picks nothing', choices.length > 0 && (await value()).length === 0, `${choices.length} choices listed, picked ${JSON.stringify(await value())}`);
+  pressed();
   const listed = await page
     .waitForFunction(
       (t) => {
@@ -150,13 +181,14 @@ async (page) => {
         return options.length > 0 && options.every((o) => o.textContent.toLowerCase().includes(t.toLowerCase()));
       },
       term,
-      { timeout: 5000 },
+      { timeout: LONG },
     )
     .then(() => true, () => false);
+  await page.unroute(typedSearch, held);
   check('field: typing lists matching options', listed);
   const optionId = await page.locator('#popups-picker-e2e [role="option"] .popups-picker-id').first().textContent().catch(() => '');
   check('field: options show the id, faded, in front of the name', isJoomla ? /^#\d+$/.test(optionId) : optionId === `#${pageId}`, optionId);
-  await page.waitForTimeout(300);
+  await answered();
   const status = await page.locator('#popups-picker-e2e [data-popups-picker="status"]').textContent();
   check('field: the result count is announced (aria-live)', /: \d+/.test(status ?? ''), status);
   check('field: expanded while open', (await input.getAttribute('aria-expanded')) === 'true');
@@ -169,7 +201,7 @@ async (page) => {
   check('field: an active option is announced', !!(await input.getAttribute('aria-activedescendant')));
   const first = await page.locator('#popups-picker-e2e [role="option"]').first().textContent();
   await input.press('Enter');
-  await page.waitForTimeout(300);
+  await answered(); // the list again, without the pick
   const after = await value();
   check('field: Enter picks the active option', after.length === 1 && (isJoomla || after[0] === pageId), `${first} -> ${JSON.stringify(after)}`);
   check('field: the pick shows as a removable label', (await page.locator('#popups-picker-e2e [data-popups-picker="remove"]').count()) === 1);
@@ -177,7 +209,7 @@ async (page) => {
   await input.press('Escape');
   check('field: Escape closes the list', (await input.getAttribute('aria-expanded')) === 'false');
   await input.press('Backspace');
-  await page.waitForTimeout(100);
+  await until(async () => (await value()).length === 0);
   check('field: Backspace on an empty search removes the last pick', (await value()).length === 0);
 
   // --- cache: same search or names already seen = no new request --------------------------------
@@ -187,13 +219,14 @@ async (page) => {
       routeRequests++;
     }
   });
+  const only = (list) => list.length > 0 && list.every((text) => text.includes(term.toLowerCase()));
   await input.fill(term);
-  await page.waitForTimeout(800);
+  await until(async () => only(await texts()));
   const before = routeRequests;
   await input.fill('');
-  await page.waitForTimeout(600);
+  await until(async () => !only(await texts()));
   await input.fill(term);
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(800); // time for a request that must not come
   check('cache: repeating a search asks the server nothing', routeRequests === before, `${routeRequests - before} new request(s)`);
   const seen = await page.evaluate(() => [...document.querySelectorAll('#popups-picker-e2e [role="option"]')].map((o) => o.textContent));
   const firstValue = await page.evaluate(async (src) => (await window.yootheme.http('popups/options').query({ source: src, search: '', picked: '[]' }).get().json()).options[0]?.value, source);
@@ -212,7 +245,7 @@ async (page) => {
       },
     });
   }, { src: source, value: firstValue });
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(600); // time for a request that must not come
   const secondLabel = await page.evaluate(() => {
     const button = document.querySelector('#popups-picker-e2e-2 [data-popups-picker="pick"]');
     return button ? [...button.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('') : '';
@@ -228,10 +261,10 @@ async (page) => {
     for (let i = 0; i < count; i++) {
       await input.blur();
       await input.focus(); // opens the list and asks for the default choices
-      await page.waitForTimeout(800);
+      await answered();
       await input.press('Enter');
     }
-    await page.waitForTimeout(300);
+    await answered();
   };
   const toggles = page.locator('#popups-picker-e2e .uk-label button[aria-pressed]');
   await pickFromDefaultList(3);
@@ -254,7 +287,7 @@ async (page) => {
       window.confirm = (message) => ((window.popupsConfirmAsked = message), a);
     }, answer);
     await page.locator('#popups-picker-e2e [data-popups-picker="clear-all"]').click();
-    await page.waitForTimeout(200);
+    await until(() => page.evaluate(() => window.popupsConfirmAsked !== null));
     return page.evaluate(() => window.popupsConfirmAsked);
   };
   const asked = await clearAll(false);
@@ -278,8 +311,8 @@ async (page) => {
       },
     });
   }, source);
-  await page.waitForTimeout(600);
   const chips3 = () => page.locator('#popups-picker-e2e-3 [data-popups-picker="pick"]').count();
+  await until(async () => (await chips3()) > 0);
   check('many picks: only the first 20 labels show', (await chips3()) === 20, await chips3());
   await page.locator('#popups-picker-e2e-3 [data-popups-picker="show-all"]').click();
   check('many picks: "Show all" shows all 30', (await chips3()) === 30, await chips3());
@@ -339,7 +372,7 @@ async (page) => {
     });
     const link = await page.frameLocator('iframe').first().locator('code.popups-preview__link').first().textContent();
     await copyButton.click();
-    await page.waitForTimeout(500);
+    await until(async () => (await copyButton.getAttribute('data-popups-copied')) === (await copyButton.textContent())?.trim());
     const copied = await copyButton.evaluate((el, read) => read ? navigator.clipboard.readText() : window.copiedByTest, readable).catch((e) => `error: ${e.message}`);
     check('card: "Copy link" puts the card link on the clipboard', copied === link && /^#popups-/.test(link ?? ''), `${copied} vs ${link}`);
     check('card: the button says it copied', (await copyButton.textContent())?.trim() !== '' && (await copyButton.getAttribute('data-popups-copied')) === (await copyButton.textContent())?.trim());
@@ -352,6 +385,7 @@ async (page) => {
   // which is never saved.
   if (pageId !== null) {
     const shown = async (text) => page.locator('h3:visible', { hasText: new RegExp(`^${text}$`, 'i') }).count();
+    const appears = (text) => until(async () => (await shown(text)) > 0);
     try {
       await page.getByRole('link', { name: 'Pages' }).first().click();
       await page.getByRole('link', { name: 'Popups e2e Delay', exact: true }).click();
@@ -361,7 +395,7 @@ async (page) => {
       await page.locator('h3:visible', { hasText: /^Popup name$/i }).first().waitFor({ timeout: 10000 }).catch(() => {});
       check('panel: Content asks for the "Popup name"', (await shown('Popup name')) === 1);
       await page.getByRole('link', { name: 'Settings', exact: true }).click();
-      await page.waitForTimeout(500);
+      await appears('Opens');
       check('panel: the trigger reads "Opens"', (await shown('Opens')) === 1);
       check('panel: only the chosen trigger\'s fields show (delay yes, selector no)', (await shown('Delay \\(seconds\\)')) === 1 && (await shown('Selector')) === 0);
       check('panel: Devices sit next to the trigger in Settings', (await shown('Devices')) === 1);
@@ -370,33 +404,34 @@ async (page) => {
       const whenBefore = await shown('When');
       const chainInput = page.locator('input[placeholder="popups-thank-you"]:visible').first();
       await chainInput.fill('popups-thanks');
-      await page.waitForTimeout(500);
+      await appears('When');
       check('panel: "When" shows only once "Then open" holds a popup', whenBefore === 0 && (await shown('When')) === 1, `before ${whenBefore}`);
       await chainInput.fill('');
       // External link warning: its fields show only for that choice (switched back, never saved).
       const opens = page.locator('select:visible').filter({ has: page.locator('option', { hasText: 'When a link to another site is clicked' }) }).first();
       const allowBefore = await shown('Sites that never ask');
       await opens.selectOption({ label: 'When a link to another site is clicked' });
-      await page.waitForTimeout(500);
+      await appears('Sites that never ask');
       check('panel: "When a link to another site is clicked" shows its fields and the selector', allowBefore === 0
         && (await shown('Sites that never ask')) === 1 && (await shown('Continue button')) === 1 && (await shown('Stay button')) === 1
         && (await shown('Selector')) === 1 && (await shown('Delay \\(seconds\\)')) === 0, `before ${allowBefore}`);
       check('panel: … with its own help text', (await page.getByText('Asks before the visitor leaves for another site', { exact: false }).locator('visible=true').count()) === 1);
       await opens.selectOption({ label: 'By itself: after a delay' });
-      await page.waitForTimeout(300);
+      await appears('Delay \\(seconds\\)');
       await page.getByRole('link', { name: 'Rules', exact: true }).click();
-      await page.waitForTimeout(500);
+      await appears('Days of the week');
       const before = await shown('Show for traffic sources');
       await page.getByText('Show advanced targeting').click();
-      await page.waitForTimeout(500);
+      await appears('Show for traffic sources');
       check('panel: empty advanced rules hide until "Show advanced targeting"', before === 0 && (await shown('Show for traffic sources')) === 1, `before ${before}`);
       // 0.6: weekly schedule; the day checkboxes show only with "Choose days" (never saved).
       check('panel: "Days of the week" and "Hours" in Rules', (await shown('Days of the week')) === 1 && (await shown('Hours')) === 1);
       const mondayBefore = await page.getByText('Monday', { exact: true }).locator('visible=true').count();
       const daysSelect = page.locator('select:visible').filter({ has: page.locator('option', { hasText: 'Choose days' }) }).first();
       await daysSelect.selectOption({ label: 'Choose days' });
-      await page.waitForTimeout(500);
-      const mondayAfter = await page.getByText('Monday', { exact: true }).locator('visible=true').count();
+      const mondays = page.getByText('Monday', { exact: true }).locator('visible=true');
+      await until(async () => (await mondays.count()) > 0);
+      const mondayAfter = await mondays.count();
       check('panel: the day checkboxes show only with "Choose days"', mondayBefore === 0 && mondayAfter === 1, `before ${mondayBefore}, after ${mondayAfter}`);
       await daysSelect.selectOption({ label: 'Every day' });
     } catch (error) {

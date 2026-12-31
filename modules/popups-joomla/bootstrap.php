@@ -16,7 +16,11 @@ if (!class_exists(\Joomla\CMS\Factory::class)) {
 // "popup" (['key', 'name', 'layout', 'trigger']); $event->setArgument('show', false) hides it.
 \YoolabPopups\Gate::use(static function (bool $show, array $popup): bool {
     $event = new \Joomla\Event\Event('onBuilderPopupsShow', ['show' => $show, 'popup' => $popup]);
-    \Joomla\CMS\Factory::getApplication()->getDispatcher()->dispatch('onBuilderPopupsShow', $event);
+    $app = \Joomla\CMS\Factory::getApplication();
+    // The application of a page is always one of these. The interface alone offers its dispatcher only through a part that
+    // Joomla 7 removes. Anything else: nobody can ask the site, so the popup is left out (the caller's guard).
+    $app instanceof \Joomla\CMS\Application\CMSApplication || throw new \UnexpectedValueException('Joomla runs no web application');
+    $app->getDispatcher()->dispatch('onBuilderPopupsShow', $event);
 
     return (bool) $event->getArgument('show', $show);
 });

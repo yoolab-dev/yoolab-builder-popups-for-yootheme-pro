@@ -33,3 +33,13 @@ it('says nothing without a site-wide layout', function () {
         ->and(SiteWideNotice::competing('<p>no layout</p>', '/', time()))->toBe(0)
         ->and(SiteWideNotice::competing('<!-- {"type":"layout","children":[]} -->', '/', time()))->toBe(0);
 });
+
+it('counts as a visitor who is not logged in sees the page', function () use ($site) {
+    $content = $site(
+        ['name' => 'For members', 'props' => ['trigger' => 'load', 'audience' => 'members']],
+        ['name' => 'For guests', 'props' => ['trigger' => 'load', 'audience' => 'guests']],
+        ['name' => 'For guests too', 'props' => ['trigger' => 'delay', 'audience' => 'guests']],
+    );
+
+    expect(SiteWideNotice::competing($content, '/', time()))->toBe(2);
+});

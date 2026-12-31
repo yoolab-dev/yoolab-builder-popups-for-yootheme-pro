@@ -118,6 +118,22 @@ $scenarios = [
         $html('<button type="button" class="page-button">Page button</button>'),
         $popup(['title' => 'Cookie-free notice', 'layout' => 'bar-bottom', 'trigger' => 'load'] + $always, [$headline('E2E-BAR-CONTENT')]),
     ],
+    // Accessibility (a11y.e2e.js): the same page as in fixtures.php.
+    'a11y' => [$host,
+        $html('<p><a href="#tm-main" class="a11y-before">Before</a> <button type="button" class="uk-button uk-button-default a11y-open" data-popups-open="popups-a11y-offer">Open the offer</button> <a href="#popups-a11y-offer" class="a11y-link">Offer link</a> <button type="button" class="uk-button uk-button-default a11y-notice" data-popups-open="popups-a11y-notice">Open the notice</button> <a href="#tm-main" class="a11y-after">After</a></p>'),
+        $popup(['title' => 'A11y offer', 'trigger' => 'click', 'popup_key' => 'a11y-offer'], [
+            $headline('E2E-A11Y-OFFER'),
+            $html('<p><a href="#popups-a11y-more" class="a11y-swap">More about it</a> <a href="#tm-main" class="a11y-inside">A link inside</a></p>'),
+        ]),
+        $popup(['title' => 'A11y more', 'trigger' => 'click', 'popup_key' => 'a11y-more'], [
+            $headline('E2E-A11Y-MORE'),
+            $html('<p><a href="#tm-main" class="a11y-more-link">A link in the second</a></p>'),
+        ]),
+        $popup(['title' => 'A11y notice', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'a11y-notice'], [
+            $headline('E2E-A11Y-NOTICE'),
+            $html('<p><a href="#tm-main" class="a11y-notice-link">A link in the notice</a></p>'),
+        ]),
+    ],
     'convert' => [$host, $popup(['title' => 'Convert offer', 'trigger' => 'load'] + $always, [
         $headline('E2E-CONVERT-CONTENT'),
         $html('<button type="button" data-popups-convert data-popups-close class="convert">Yes please</button>'),
@@ -144,7 +160,7 @@ $scenarios = [
     // this page), and page#key on arrival. Tall spacer: uk-scroll must not jump to the top.
     'links' => [$host,
         $node('button', [], [$node('button_item', ['content' => 'Open via button', 'link' => '#popups-link-a'])]),
-        $node('image', ['image' => '/popups-e2e-image.svg', 'image_alt' => 'Open via image', 'link' => '#popups-link-a']),
+        $node('image', ['image' => '/popups-e2e-image.svg', 'image_width' => 120, 'image_height' => 40, 'image_alt' => 'Open via image', 'link' => '#popups-link-a']),
         $node('panel', ['title' => 'Open via panel', 'content' => 'Panel card', 'link' => '#popups-link-a', 'panel_link' => true]),
         $html('<div style="height: 1500px"></div><a href="#popups-link-a" uk-scroll class="scroll-link">Scroll link</a> <a href="#" class="self-link">Self link</a> <a href="#popups-e2e-nothing" class="plain-anchor">Plain anchor</a>'),
         $popup(['title' => 'Linked popup', 'trigger' => 'click', 'popup_key' => 'link-a'], [$headline('E2E-LINKED')]),
@@ -394,7 +410,11 @@ if (is_dir($gateDir)) {
     array_map('unlink', glob("{$gateDir}/*.xml") ?: []);
     @rmdir($gateDir);
 }
+@unlink('/var/www/html/popups-e2e-image.svg');
 if ($mode !== 'cleanup') {
+    // The picture of the page "links" is a real file with a size of its own. It was a missing one: WebKit gives a picture it has
+    // not asked for yet no box at all, and the link around it then cannot be clicked ("element is not visible", for 30 s).
+    file_put_contents('/var/www/html/popups-e2e-image.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40" viewBox="0 0 120 40"><rect width="120" height="40" fill="#4f5bf0"/></svg>');
     mkdir("{$gateDir}/services", 0755, true);
     file_put_contents("{$gateDir}/popupse2egate.xml", '<?xml version="1.0" encoding="utf-8"?><extension type="plugin" group="system" method="upgrade"><name>Builder Popups e2e gate</name><version>1.0.0</version><files><folder plugin="popupse2egate">services</folder></files></extension>');
     file_put_contents("{$gateDir}/services/provider.php", <<<'PHP'

@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace YoolabPopups\Joomla;
 
-use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
-use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
+use YoolabPopups\JoomlaDb;
 use YoolabPopups\OptionSearch;
 use YoolabPopups\Typed;
 use YOOtheme\Http\Request;
@@ -64,7 +63,7 @@ final class BuilderOptions
      */
     public static function source(string $source, string $search = '', array $picked = []): array
     {
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $db = JoomlaDb::open();
 
         return match ($source) {
             'types' => self::types($db),
@@ -77,7 +76,7 @@ final class BuilderOptions
     }
 
     /** @return list<array{text: string, value: string}> content views, then the site's other components */
-    private static function types(DatabaseInterface $db): array
+    private static function types(JoomlaDb $db): array
     {
         $options = [
             ['text' => Text::_('JGLOBAL_ARTICLES') . ' (article)', 'value' => 'article'],
@@ -86,16 +85,16 @@ final class BuilderOptions
         ];
         $type = 'component';
         $enabled = 1;
-        $query = $db->createQuery()
-            ->select($db->quoteName('element'))
-            ->from($db->quoteName('#__extensions'))
-            ->where($db->quoteName('type') . ' = :type')
-            ->where($db->quoteName('enabled') . ' = :enabled')
+        $query = $db->query()
+            ->select($db->name('element'))
+            ->from($db->name('#__extensions'))
+            ->where($db->name('type') . ' = :type')
+            ->where($db->name('enabled') . ' = :enabled')
             ->bind(':type', $type)
             ->bind(':enabled', $enabled, ParameterType::INTEGER)
-            ->order($db->quoteName('element') . ' ASC');
+            ->order($db->name('element') . ' ASC');
 
-        foreach ($db->setQuery($query)->loadColumn() as $element) {
+        foreach ($db->column($query) as $element) {
             $name = substr(Typed::string($element), 4);
             if (str_starts_with(Typed::string($element), 'com_') && $name !== 'content' && !in_array($name, self::ADMIN_ONLY, true)) {
                 $options[] = ['text' => $name, 'value' => $name];
@@ -114,7 +113,7 @@ final class BuilderOptions
      *
      * @return list<array{label: string, options: list<array{text: string, value: string, hint: string}>}>
      */
-    private static function terms(DatabaseInterface $db, string $search, array $picked): array
+    private static function terms(JoomlaDb $db, string $search, array $picked): array
     {
         $published = 1;
         $extension = 'com_content';
@@ -127,16 +126,16 @@ final class BuilderOptions
         $groups = [];
         foreach ($tables as $kind => [$label, $table]) {
             $query = static function () use ($db, $table, $kind, &$published, &$extension) {
-                $query = $db->createQuery()
-                    ->select($db->quoteName(['id', 'title', 'parent_id']))
-                    ->from($db->quoteName($table))
-                    ->where($db->quoteName('published') . ' = :published')
-                    ->where($db->quoteName('level') . ' > 0')
+                $query = $db->query()
+                    ->select($db->names(['id', 'title', 'parent_id']))
+                    ->from($db->name($table))
+                    ->where($db->name('published') . ' = :published')
+                    ->where($db->name('level') . ' > 0')
                     ->bind(':published', $published, ParameterType::INTEGER)
-                    ->order($db->quoteName('lft') . ' ASC');
+                    ->order($db->name('lft') . ' ASC');
 
                 return $kind === 'category'
-                    ? $query->where($db->quoteName('extension') . ' = :extension')->bind(':extension', $extension)
+                    ? $query->where($db->name('extension') . ' = :extension')->bind(':extension', $extension)
                     : $query;
             };
 
@@ -147,15 +146,15 @@ final class BuilderOptions
                 }
             }
 
-            $rows = $ids === [] ? [] : $db->setQuery($query()->whereIn($db->quoteName('id'), $ids))->loadObjectList();
+            $rows = $ids === [] ? [] : $db->rows($query()->whereIn($db->name('id'), $ids));
             if ($picked === [] || $search !== '') {
                 $found = $query();
                 if ($search !== '') {
-                    $found->where('(' . $db->quoteName('title') . ' LIKE :search OR ' . $db->quoteName('alias') . ' LIKE :search2)')
+                    $found->where('(' . $db->name('title') . ' LIKE :search OR ' . $db->name('alias') . ' LIKE :search2)')
                         ->bind(':search', $like)
                         ->bind(':search2', $like);
                 }
-                $rows = [...$rows, ...$db->setQuery($found, 0, self::LIMIT + 1)->loadObjectList()];
+                $rows = [...$rows, ...$db->rows($found, self::LIMIT + 1)];
             }
 
             $parents = self::parents($db, $table, $rows);
@@ -184,42 +183,42 @@ final class BuilderOptions
      *
      * @return list<array{label: string, options: list<array{text: string, value: string, hint: string}>}>
      */
-    private static function menu(DatabaseInterface $db, string $search, array $picked): array
+    private static function menu(JoomlaDb $db, string $search, array $picked): array
     {
         $site = 0;
         $published = 1;
         $like = '%' . addcslashes($search, '%_\\') . '%';
         $query = static function () use ($db, &$site, &$published) {
-            return $db->createQuery()
-                ->select($db->quoteName(['id', 'title', 'parent_id', 'menutype']))
-                ->from($db->quoteName('#__menu'))
-                ->where($db->quoteName('client_id') . ' = :site')
-                ->where($db->quoteName('published') . ' = :published')
-                ->where($db->quoteName('level') . ' > 0')
+            return $db->query()
+                ->select($db->names(['id', 'title', 'parent_id', 'menutype']))
+                ->from($db->name('#__menu'))
+                ->where($db->name('client_id') . ' = :site')
+                ->where($db->name('published') . ' = :published')
+                ->where($db->name('level') . ' > 0')
                 ->bind(':site', $site, ParameterType::INTEGER)
                 ->bind(':published', $published, ParameterType::INTEGER)
-                ->order($db->quoteName('lft') . ' ASC');
+                ->order($db->name('lft') . ' ASC');
         };
 
         $ids = array_map('intval', array_values(array_filter($picked, 'ctype_digit')));
-        $rows = $ids === [] ? [] : $db->setQuery($query()->whereIn($db->quoteName('id'), $ids))->loadObjectList();
+        $rows = $ids === [] ? [] : $db->rows($query()->whereIn($db->name('id'), $ids));
         if ($picked === [] || $search !== '') {
             $found = $query();
             if ($search !== '') {
-                $found->where('(' . $db->quoteName('title') . ' LIKE :search OR ' . $db->quoteName('alias') . ' LIKE :search2)')
+                $found->where('(' . $db->name('title') . ' LIKE :search OR ' . $db->name('alias') . ' LIKE :search2)')
                     ->bind(':search', $like)
                     ->bind(':search2', $like);
             }
-            $rows = [...$rows, ...$db->setQuery($found, 0, self::LIMIT + 1)->loadObjectList()];
+            $rows = [...$rows, ...$db->rows($found, self::LIMIT + 1)];
         }
 
         $menus = [];
-        $types = $db->createQuery()
-            ->select($db->quoteName(['menutype', 'title']))
-            ->from($db->quoteName('#__menu_types'))
-            ->where($db->quoteName('client_id') . ' = :site2')
+        $types = $db->query()
+            ->select($db->names(['menutype', 'title']))
+            ->from($db->name('#__menu_types'))
+            ->where($db->name('client_id') . ' = :site2')
             ->bind(':site2', $site, ParameterType::INTEGER);
-        foreach ($db->setQuery($types)->loadObjectList() as $type) {
+        foreach ($db->rows($types) as $type) {
             $menus[Typed::string($type->menutype)] = Typed::string($type->title);
         }
 
@@ -250,7 +249,7 @@ final class BuilderOptions
      *
      * @return array<int, list<string>> row id => ancestor titles, outermost first
      */
-    private static function parents(DatabaseInterface $db, string $table, array $rows): array
+    private static function parents(JoomlaDb $db, string $table, array $rows): array
     {
         // Walk up by parent_id, one query per tree level, asking only for the ancestors not seen
         // yet: never the whole table (a range on lft/rgt loaded most of a big menu per keystroke).
@@ -266,12 +265,12 @@ final class BuilderOptions
                 break;
             }
             $todo = [];
-            $query = $db->createQuery()
-                ->select($db->quoteName(['id', 'parent_id', 'title']))
-                ->from($db->quoteName($table))
-                ->where($db->quoteName('level') . ' > 0')
-                ->whereIn($db->quoteName('id'), $ids);
-            foreach ($db->setQuery($query)->loadObjectList() as $parent) {
+            $query = $db->query()
+                ->select($db->names(['id', 'parent_id', 'title']))
+                ->from($db->name($table))
+                ->where($db->name('level') . ' > 0')
+                ->whereIn($db->name('id'), $ids);
+            foreach ($db->rows($query) as $parent) {
                 $known[Typed::int($parent->id)] = [Typed::int($parent->parent_id), Typed::string($parent->title)];
                 $todo[Typed::int($parent->parent_id)] = true;
             }
@@ -294,18 +293,18 @@ final class BuilderOptions
     }
 
     /** @return list<array{text: string, value: string}> */
-    private static function languages(DatabaseInterface $db): array
+    private static function languages(JoomlaDb $db): array
     {
         $published = 1;
-        $query = $db->createQuery()
-            ->select($db->quoteName(['lang_code', 'title_native']))
-            ->from($db->quoteName('#__languages'))
-            ->where($db->quoteName('published') . ' = :published')
+        $query = $db->query()
+            ->select($db->names(['lang_code', 'title_native']))
+            ->from($db->name('#__languages'))
+            ->where($db->name('published') . ' = :published')
             ->bind(':published', $published, ParameterType::INTEGER)
-            ->order($db->quoteName('ordering') . ' ASC');
+            ->order($db->name('ordering') . ' ASC');
 
         $options = [];
-        foreach ($db->setQuery($query)->loadObjectList() as $row) {
+        foreach ($db->rows($query) as $row) {
             $code = Typed::string($row->lang_code ?? '');
             $options[] = ['text' => Typed::string($row->title_native ?? $code), 'value' => $code];
         }
@@ -314,13 +313,13 @@ final class BuilderOptions
     }
 
     /** @return list<array{text: string, value: string}> user groups by id, nested ones indented */
-    private static function roles(DatabaseInterface $db): array
+    private static function roles(JoomlaDb $db): array
     {
-        $query = $db->createQuery()
-            ->select($db->quoteName(['id', 'title', 'parent_id']))
-            ->from($db->quoteName('#__usergroups'))
-            ->order($db->quoteName('lft') . ' ASC');
-        $rows = $db->setQuery($query)->loadObjectList();
+        $query = $db->query()
+            ->select($db->names(['id', 'title', 'parent_id']))
+            ->from($db->name('#__usergroups'))
+            ->order($db->name('lft') . ' ASC');
+        $rows = $db->rows($query);
         $parents = [];
         foreach ($rows as $row) {
             $parents[Typed::int($row->id)] = Typed::int($row->parent_id);

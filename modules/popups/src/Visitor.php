@@ -46,17 +46,17 @@ final class Visitor
             return [];
         }
 
-        $ids = array_values(array_map('intval', $user->getAuthorisedGroups()));
+        $ids = array_values(array_map(static fn(mixed $id): int => Typed::int($id), $user->getAuthorisedGroups()));
         $roles = array_map('strval', $ids);
 
         if ($ids !== []) {
-            $db = \Joomla\CMS\Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);
-            $query = $db->createQuery()
-                ->select($db->quoteName('title'))
-                ->from($db->quoteName('#__usergroups'))
-                ->whereIn($db->quoteName('id'), $ids);
+            $db = JoomlaDb::open();
+            $query = $db->query()
+                ->select($db->name('title'))
+                ->from($db->name('#__usergroups'))
+                ->whereIn($db->name('id'), $ids);
 
-            foreach ($db->setQuery($query)->loadColumn() as $title) {
+            foreach ($db->column($query) as $title) {
                 $roles[] = Typed::string($title);
             }
         }

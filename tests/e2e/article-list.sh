@@ -4,7 +4,7 @@
 #   2. made with the zip in dist/ on a site that never had the plugin;
 #   3. in the trash after the plugin is removed, where the owner can get it back.
 #
-# Usage: bin/build.sh joomla <version> && VERSION=<version> tests/e2e/article-list.sh [joomla|joomla54|all]
+# Usage: bin/build.sh joomla <version> && VERSION=<version> tests/e2e/article-list.sh [joomla|joomla54|all]   (all: at the same time)
 #   FROM=0.10.3 (default) · needs gh to download that release
 set -euo pipefail
 # shellcheck source=tests/e2e/lib.sh
@@ -12,11 +12,17 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 sites="${1:-all}"
 [[ "$sites" != all ]] || sites="joomla joomla54"
 version="${VERSION:-0.0.0-dev}"
+[[ -n "${VERSION:-}" ]] || "$root/bin/build.sh" joomla "$version" >/dev/null
+if [[ "$sites" == *" "* ]]; then
+    # shellcheck disable=SC2086 # one word per site
+    VERSION="$version" side_by_side "$here/article-list.sh" $sites
+    exit
+fi
+site="$sites"
 from="${FROM:-0.10.3}"
 work="$(mktemp -d)"
 trap 'rm -rf "${work:?}"' EXIT
 
-[[ -n "${VERSION:-}" ]] || "$root/bin/build.sh" joomla "$version" >/dev/null
 gh release download "v$from" --repo yoolab-dev/yoolab-builder-popups-for-yootheme-pro --dir "$work" --pattern '*joomla*.zip' --pattern SHA256SUMS >/dev/null
 (cd "$work" && sha256sum --quiet --ignore-missing -c SHA256SUMS)
 
@@ -45,30 +51,28 @@ listed() { # <id> <state>: how often Content → Articles shows the article; sta
         | grep -cE "name=\"cid\[\]\" value=\"$1\"" || true
 }
 
-for site in $sites; do
-    remove
-    forget
-    login
+remove
+forget
+login
 
-    install_zip "$site" "$work/yoolab-builder-popups-for-yootheme-pro-joomla-$from.zip"
-    sleep 3
-    id="$(make)"
-    check "$site $from made article $id" [ "${id:-0}" -gt 0 ]
-    check "$site $from: not on the list (the defect)" [ "$(listed "$id" '*')" = 0 ]
-    install_zip "$site" "$root/dist/$slug-joomla-$version.zip"
-    sleep 3
-    check "$site updated to $version: on the list once" [ "$(listed "$id" '*')" = 1 ]
-    install_zip "$site" "$root/dist/$slug-joomla-$version.zip"
-    check "$site installed again: still once" [ "$(listed "$id" '*')" = 1 ]
-    remove
-    check "$site plugin removed: the article is in the trash" [ "$(listed "$id" -2)" = 1 ]
+install_zip "$site" "$work/yoolab-builder-popups-for-yootheme-pro-joomla-$from.zip"
+sleep 3
+id="$(make)"
+check "$site $from made article $id" [ "${id:-0}" -gt 0 ]
+check "$site $from: not on the list (the defect)" [ "$(listed "$id" '*')" = 0 ]
+install_zip "$site" "$root/dist/$slug-joomla-$version.zip"
+sleep 3
+check "$site updated to $version: on the list once" [ "$(listed "$id" '*')" = 1 ]
+install_zip "$site" "$root/dist/$slug-joomla-$version.zip"
+check "$site installed again: still once" [ "$(listed "$id" '*')" = 1 ]
+remove
+check "$site plugin removed: the article is in the trash" [ "$(listed "$id" -2)" = 1 ]
 
-    forget
-    install_zip "$site" "$root/dist/$slug-joomla-$version.zip"
-    sleep 3
-    id="$(make)"
-    check "$site new site: article $id on the list" [ "$(listed "$id" '*')" = 1 ]
-    remove
-    check "$site new site, plugin removed: in the trash" [ "$(listed "$id" -2)" = 1 ]
-done
-finish
+forget
+install_zip "$site" "$root/dist/$slug-joomla-$version.zip"
+sleep 3
+id="$(make)"
+check "$site new site: article $id on the list" [ "$(listed "$id" '*')" = 1 ]
+remove
+check "$site new site, plugin removed: in the trash" [ "$(listed "$id" -2)" = 1 ]
+finish "$site article list"
