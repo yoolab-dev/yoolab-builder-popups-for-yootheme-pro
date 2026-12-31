@@ -4,7 +4,7 @@ Browser checks run with `playwright-cli run-code` against a local Docker Compose
 YOOtheme Pro (not part of this repository: YOOtheme Pro is commercial). The commands assume
 `SANDBOX` points at its compose directory, compose project `yootheme-lab`, services `wordpress`
 (http://localhost:8080), `wp-cli` (profile `tools`), `joomla` (http://localhost:8090) and
-`joomla-db`. Headless, own session `popups-e2e`,
+`joomla-db`. Headless, a session of its own per run,
 scoped to this repository by `.playwright/`.
 
 ```bash
@@ -30,6 +30,11 @@ tests/e2e/run.sh
 
 `tests/e2e/lab/setup.sh` starts WordPress (:8880), Joomla 6 (:8881) and Joomla 5.4 (:8882) on PHP 8.4 with YOOtheme Pro.
 
+- `sites.sh [wordpress|joomla|joomla54|all]` builds the zips and runs all suites of the lab, the sites at the same time:
+  `run.sh popups` and `run.sh picker` in the browser named by `BROWSER`; `stored-text.sh` and `faults.sh` need none, so they
+  run in Chrome's run only. A run in which Chrome lost a file of the site to a change in this machine's network
+  (`net::ERR_NETWORK_CHANGED`: a Docker container started or stopped) is void: `sites.sh` says so and runs both browser suites
+  again. No other failure is repeated.
 - `faults.sh [wordpress|joomla|joomla54|all]` makes methods throw, then removes each PHP file and cuts it in half. The page
   must answer with its own content and without the text of popups for other visitors.
 - `upgrade.sh`, same arguments: the published 0.10.3, the zip in `dist/` over it, then a made-up later version through each
