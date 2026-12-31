@@ -566,9 +566,11 @@ async (first) => {
     // --- M5: country (Cloudflare trace mocked), analytics, audience ---------------------------------
     let trace = { status: 200, body: 'fl=1\nip=203.0.113.9\nloc=BR\n' };
     let traceCalls = 0;
-    const onTrace = (route) => {
+    let slow = 0; // ms before the answer
+    const onTrace = async (route) => {
       traceCalls++;
-      return route.fulfill({ status: trace.status, contentType: 'text/plain', body: trace.body });
+      if (slow) await page.waitForTimeout(slow);
+      return route.fulfill({ status: trace.status, contentType: 'text/plain', body: trace.body }).catch(() => {}); // the page may be gone
     };
     await page.route('**/cdn-cgi/trace', onTrace);
     await fresh('geo');
@@ -587,6 +589,18 @@ async (first) => {
     await page.waitForTimeout(500);
     check('geo: unknown country → show-list popups stay closed', !(await openDialogs()).includes('Geo BR'), (await openDialogs()).join(','));
     check('geo: unknown country → hide-list popups still open', (await openDialogs()).includes('Geo not US'));
+
+    // A visitor who goes on to the next page while the lookup is on its way. Firefox and Safari end that lookup with an error,
+    // and "unknown country" kept for the visit would open a popup where it is hidden: the next page asks again.
+    await page.evaluate(() => sessionStorage.clear());
+    trace = { status: 200, body: 'fl=1\nip=203.0.113.9\nloc=BR\n' };
+    traceCalls = 0;
+    slow = 800; // inside the plugin's own limit of 1.5 s
+    await page.goto(url('geo'));
+    for (let i = 0; i < 80 && !traceCalls; i++) await page.waitForTimeout(25);
+    slow = 0;
+    await page.goto(url('geo'));
+    check('geo: a lookup the visitor left behind is not kept as "unknown", the next page asks again', await waitOpen('Geo BR', 6000), `${traceCalls} lookups, kept ${await page.evaluate(() => sessionStorage.getItem('popups:country'))}`);
 
     // An edge worker can inject the country into the HTML: it wins, no lookup.
     const geoPage = (u) => u.pathname.includes('popups-e2e-geo');

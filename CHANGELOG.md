@@ -32,6 +32,11 @@ All notable changes to this project are documented here. Versions follow [Semant
   error at that moment, for example). Without the page's type, category, tags and language, no "hide on" rule matched. Such
   a page now counts like one the CMS refuses to the visitor: popups chosen for certain places stay out of it, popups shown
   everywhere are not affected. The failure is written to the PHP error log, as before.
+- **Firefox and Safari: a visitor who went on to the next page while their country was being looked up counted as "country
+  unknown" for the rest of the visit.** A popup hidden in certain countries could then show there, and a popup for certain
+  countries stayed closed. The next page now asks again. The same holds for a lookup that fails for another reason (offline,
+  blocked): it is tried again on the next page, where it was remembered as unknown. An answer that names no country, and a
+  lookup slower than 1.5 seconds, still count as unknown for the visit, as before.
 
 ## [0.11.0] - 2026-12-30
 
