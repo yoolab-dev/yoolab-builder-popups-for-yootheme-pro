@@ -7,10 +7,10 @@ namespace YoolabPopups\Joomla;
 use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Session\Session;
-use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 use Joomla\Registry\Registry;
 use YoolabPopups\I18n;
+use YoolabPopups\JoomlaDb;
 use YoolabPopups\Typed;
 use YOOtheme\Url;
 
@@ -90,25 +90,25 @@ final class AdminPage
      */
     private function checkInPlugin(int $userId): void
     {
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $db = JoomlaDb::open();
         $type = 'plugin';
         $folder = 'system';
         $element = 'popups';
 
-        $db->setQuery(
-            $db->createQuery()
-                ->update($db->quoteName('#__extensions'))
-                ->set($db->quoteName('checked_out') . ' = NULL')
-                ->set($db->quoteName('checked_out_time') . ' = NULL')
-                ->where($db->quoteName('type') . ' = :type')
-                ->where($db->quoteName('folder') . ' = :folder')
-                ->where($db->quoteName('element') . ' = :element')
-                ->where($db->quoteName('checked_out') . ' = :user')
+        $db->run(
+            $db->query()
+                ->update($db->name('#__extensions'))
+                ->set($db->name('checked_out') . ' = NULL')
+                ->set($db->name('checked_out_time') . ' = NULL')
+                ->where($db->name('type') . ' = :type')
+                ->where($db->name('folder') . ' = :folder')
+                ->where($db->name('element') . ' = :element')
+                ->where($db->name('checked_out') . ' = :user')
                 ->bind(':type', $type)
                 ->bind(':folder', $folder)
                 ->bind(':element', $element)
                 ->bind(':user', $userId, ParameterType::INTEGER),
-        )->execute();
+        );
     }
 
     private function customizerUrl(int $id): string
@@ -133,10 +133,7 @@ final class AdminPage
     /** The site template style that runs YOOtheme Pro (default style first), as YOOtheme does. */
     private function templateStyle(): ?int
     {
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $db->setQuery('SELECT id, params FROM #__template_styles WHERE client_id = 0 ORDER BY home DESC');
-
-        foreach ($db->loadObjectList() as $style) {
+        foreach (JoomlaDb::open()->rows('SELECT id, params FROM #__template_styles WHERE client_id = 0 ORDER BY home DESC') as $style) {
             if ((new Registry($style->params))->get('yootheme')) {
                 return Typed::int($style->id);
             }

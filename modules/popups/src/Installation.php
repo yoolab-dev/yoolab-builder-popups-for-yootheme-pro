@@ -12,7 +12,7 @@ namespace YoolabPopups;
 final class Installation
 {
     private const CLASSES = [
-        'popups' => ['Assets', 'BodyEnd', 'Contained', 'CustomizerAssets', 'CustomizerPicker', 'CustomizerTranslations', 'Gate', 'Guard', 'I18n', 'Json', 'Nesting',
+        'popups' => ['Assets', 'BodyEnd', 'Contained', 'CustomizerAssets', 'CustomizerPicker', 'CustomizerTranslations', 'Gate', 'Guard', 'I18n', 'JoomlaDb', 'Json', 'Nesting',
             'OptionSearch', 'Page', 'PopupSettings', 'SiteContent', 'SiteLayout', 'SiteTimezone', 'SiteWideNotice', 'StoredLayout', 'Typed', 'UniqueKeys', 'UrlRules', 'Visitor'],
         'popups-wordpress' => ['AdminPage', 'BuilderOptions', 'MissingTheme', 'OlderCopy', 'RenderSitePopups', 'SitePage', 'WordPressSiteContent'],
         'popups-joomla' => ['AdminPage', 'BuilderOptions', 'JoomlaSiteContent', 'RenderSitePopups', 'SiteArticle'],

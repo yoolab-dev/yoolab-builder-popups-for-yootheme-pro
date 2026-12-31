@@ -10,9 +10,9 @@ use Joomla\CMS\Table\Content;
 use Joomla\CMS\User\UserFactoryInterface;
 use Joomla\CMS\Workflow\Workflow;
 use Joomla\Database\DatabaseDriver;
-use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 use YoolabPopups\Guard;
+use YoolabPopups\JoomlaDb;
 use YoolabPopups\SiteLayout;
 use YoolabPopups\Typed;
 
@@ -50,17 +50,17 @@ final class SiteArticle
         $db = $this->db();
         $trashed = self::TRASHED;
 
-        $query = $db->createQuery()
-            ->select($db->quoteName(['id', 'catid', 'state', 'title', 'fulltext']))
-            ->from($db->quoteName('#__content'))
-            ->where($db->quoteName('id') . ' = :id')
-            ->where($db->quoteName('state') . ' != :trashed')
+        $query = $db->query()
+            ->select($db->names(['id', 'catid', 'state', 'title', 'fulltext']))
+            ->from($db->name('#__content'))
+            ->where($db->name('id') . ' = :id')
+            ->where($db->name('state') . ' != :trashed')
             ->bind(':id', $id, ParameterType::INTEGER)
             ->bind(':trashed', $trashed, ParameterType::INTEGER);
 
-        $row = $db->setQuery($query, 0, 1)->loadObject();
+        $row = $db->row($query);
 
-        if (!is_object($row)) {
+        if ($row === null) {
             return null;
         }
 
@@ -89,16 +89,16 @@ final class SiteArticle
                 $starter = SiteLayout::STARTER;
                 $empty = SiteLayout::EMPTY;
                 $id = $article->id;
-                $db->setQuery(
-                    $db->createQuery()
-                        ->update($db->quoteName('#__content'))
-                        ->set($db->quoteName('fulltext') . ' = :starter')
-                        ->where($db->quoteName('id') . ' = :id')
-                        ->where($db->quoteName('fulltext') . ' = :empty')
+                $db->run(
+                    $db->query()
+                        ->update($db->name('#__content'))
+                        ->set($db->name('fulltext') . ' = :starter')
+                        ->where($db->name('id') . ' = :id')
+                        ->where($db->name('fulltext') . ' = :empty')
                         ->bind(':starter', $starter)
                         ->bind(':id', $id, ParameterType::INTEGER)
                         ->bind(':empty', $empty),
-                )->execute();
+                );
 
                 return $this->load($article->id) ?? $article;
             }
@@ -120,7 +120,7 @@ final class SiteArticle
     /** The new article's id, or null when Joomla refused it (e.g. alias taken). */
     private function create(string $alias): ?int
     {
-        $table = new Content($this->db());
+        $table = new Content(self::driver($this->db()));
         $data = [
             'title' => 'Site-wide popups',
             'alias' => $alias,
@@ -138,7 +138,7 @@ final class SiteArticle
             return null;
         }
 
-        return (int) $table->id > 0 ? (int) $table->id : null;
+        return Typed::int($table->id) > 0 ? Typed::int($table->id) : null;
     }
 
     /**
@@ -151,17 +151,19 @@ final class SiteArticle
         $alias = self::ALIAS;
         $trashed = self::TRASHED;
 
-        $query = $db->createQuery()
-            ->select($db->quoteName(['id', 'created_by']))
-            ->from($db->quoteName('#__content'))
-            ->where($db->quoteName('alias') . ' = :alias')
-            ->where($db->quoteName('state') . ' != :trashed')
+        $query = $db->query()
+            ->select($db->names(['id', 'created_by']))
+            ->from($db->name('#__content'))
+            ->where($db->name('alias') . ' = :alias')
+            ->where($db->name('state') . ' != :trashed')
             ->bind(':alias', $alias)
             ->bind(':trashed', $trashed, ParameterType::INTEGER)
-            ->order($db->quoteName('id') . ' ASC');
+            ->order($db->name('id') . ' ASC');
 
-        foreach ($db->setQuery($query)->loadObjectList() as $row) {
-            $author = Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById(Typed::int($row->created_by));
+        foreach ($db->rows($query) as $row) {
+            $users = Factory::getContainer()->get(UserFactoryInterface::class);
+            $users instanceof UserFactoryInterface || throw new \UnexpectedValueException('Joomla has no user factory');
+            $author = $users->loadUserById(Typed::int($row->created_by));
 
             if ((int) $author->id > 0 && $author->authorise('core.edit', 'com_templates')) {
                 self::keep($db, Typed::int($row->id));
@@ -174,28 +176,28 @@ final class SiteArticle
     }
 
     /** The article id saved in the plugin's params, if any. */
-    public static function storedId(DatabaseInterface $db): ?int
+    public static function storedId(JoomlaDb $db): ?int
     {
-        $params = json_decode(Typed::string($db->setQuery(self::pluginQuery($db, 'params'))->loadResult()), true);
+        $params = json_decode(Typed::string($db->value(self::pluginQuery($db, 'params'))), true);
         $id = is_array($params) ? ($params[self::PARAM] ?? null) : null;
 
         return is_numeric($id) && (int) $id > 0 ? (int) $id : null;
     }
 
     /** Saves the article's id and puts it on the list under Content → Articles, trash included. */
-    private static function keep(DatabaseInterface $db, int $id): void
+    private static function keep(JoomlaDb $db, int $id): void
     {
-        $params = json_decode(Typed::string($db->setQuery(self::pluginQuery($db, 'params'))->loadResult()), true);
+        $params = json_decode(Typed::string($db->value(self::pluginQuery($db, 'params'))), true);
         $params = is_array($params) ? $params : [];
         $params[self::PARAM] = $id;
         $json = (string) json_encode($params);
 
         $query = self::pluginQuery($db, null)
-            ->update($db->quoteName('#__extensions'))
-            ->set($db->quoteName('params') . ' = :params')
+            ->update($db->name('#__extensions'))
+            ->set($db->name('params') . ' = :params')
             ->bind(':params', $json);
 
-        $db->setQuery($query)->execute();
+        $db->run($query);
         // The article works without it, so a fault here costs only the place on the list.
         Guard::run('article list', static fn() => self::list($db, $id));
     }
@@ -204,13 +206,14 @@ final class SiteArticle
      * Joomla lists only articles with a workflow stage, workflows on or off; storing the table alone sets none.
      * The installer script does the same for articles of version 0.10.3 and older.
      */
-    private static function list(DatabaseInterface $db, int $id): void
+    private static function list(JoomlaDb $db, int $id): void
     {
-        $article = new Content($db);
-        if ($db instanceof DatabaseDriver && $article->load($id)) {
+        $driver = self::driver($db);
+        $article = new Content($driver);
+        if ($article->load($id)) {
             $app = Factory::getApplication();
-            $workflow = new Workflow('com_content.article', $app instanceof CMSApplication ? $app : null, $db);
-            $stage = $workflow->getAssociation($id) === null ? (int) $workflow->getDefaultStageByCategory((int) $article->catid) : 0;
+            $workflow = new Workflow('com_content.article', $app instanceof CMSApplication ? $app : null, $driver);
+            $stage = $workflow->getAssociation($id) === null ? (int) $workflow->getDefaultStageByCategory(Typed::int($article->catid)) : 0;
             if ($stage > 0) {
                 $workflow->createAssociation($id, $stage);
             }
@@ -218,21 +221,21 @@ final class SiteArticle
     }
 
     /** SELECT (or, with null, UPDATE) of this plugin's row in #__extensions. */
-    private static function pluginQuery(DatabaseInterface $db, ?string $column): \Joomla\Database\QueryInterface
+    private static function pluginQuery(JoomlaDb $db, ?string $column): \Joomla\Database\QueryInterface
     {
         $type = 'plugin';
         $folder = 'system';
         $element = 'popups';
-        $query = $db->createQuery();
+        $query = $db->query();
 
         if ($column !== null) {
-            $query->select($db->quoteName($column))->from($db->quoteName('#__extensions'));
+            $query->select($db->name($column))->from($db->name('#__extensions'));
         }
 
         return $query
-            ->where($db->quoteName('type') . ' = :type')
-            ->where($db->quoteName('folder') . ' = :folder')
-            ->where($db->quoteName('element') . ' = :element')
+            ->where($db->name('type') . ' = :type')
+            ->where($db->name('folder') . ' = :folder')
+            ->where($db->name('element') . ' = :element')
             ->bind(':type', $type)
             ->bind(':folder', $folder)
             ->bind(':element', $element);
@@ -244,15 +247,15 @@ final class SiteArticle
         $db = $this->db();
         $extension = 'com_content';
 
-        $query = $db->createQuery()
-            ->select($db->quoteName('id'))
-            ->from($db->quoteName('#__categories'))
-            ->where($db->quoteName('extension') . ' = :extension')
-            ->where($db->quoteName('published') . ' IN (0, 1)')
+        $query = $db->query()
+            ->select($db->name('id'))
+            ->from($db->name('#__categories'))
+            ->where($db->name('extension') . ' = :extension')
+            ->where($db->name('published') . ' IN (0, 1)')
             ->bind(':extension', $extension)
-            ->order("CASE WHEN {$db->quoteName('alias')} = 'uncategorised' THEN 0 ELSE 1 END, {$db->quoteName('lft')} ASC");
+            ->order("CASE WHEN {$db->name('alias')} = 'uncategorised' THEN 0 ELSE 1 END, {$db->name('lft')} ASC");
 
-        $id = Typed::int($db->setQuery($query, 0, 1)->loadResult());
+        $id = Typed::int($db->value($query, 1));
 
         if ($id <= 0) {
             throw new \RuntimeException('popups: no content category to hold the Site-wide popups article');
@@ -261,8 +264,14 @@ final class SiteArticle
         return $id;
     }
 
-    private function db(): DatabaseInterface
+    private function db(): JoomlaDb
     {
-        return Factory::getContainer()->get(DatabaseInterface::class);
+        return JoomlaDb::open();
+    }
+
+    /** Joomla's tables and workflows take the driver itself, which is what the container holds. */
+    private static function driver(JoomlaDb $db): DatabaseDriver
+    {
+        return $db->joomla instanceof DatabaseDriver ? $db->joomla : throw new \UnexpectedValueException('Joomla has no database driver');
     }
 }

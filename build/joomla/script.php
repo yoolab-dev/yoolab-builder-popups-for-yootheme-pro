@@ -42,10 +42,8 @@ class PlgSystemPopupsInstallerScript
 
     public function postflight(string $type, InstallerAdapter $adapter): bool
     {
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
-
         if ($type === 'update') {
-            $this->listArticle($db);
+            $this->listArticle();
         }
 
         if ($type !== 'install') {
@@ -57,13 +55,14 @@ class PlgSystemPopupsInstallerScript
         $element = 'popups';
 
         try {
+            $db = $this->db();
             $db->setQuery(
                 $db->createQuery()
-                    ->update($db->quoteName('#__extensions'))
-                    ->set($db->quoteName('enabled') . ' = 1')
-                    ->where($db->quoteName('type') . ' = :type')
-                    ->where($db->quoteName('folder') . ' = :folder')
-                    ->where($db->quoteName('element') . ' = :element')
+                    ->update($this->name($db, '#__extensions'))
+                    ->set($this->name($db, 'enabled') . ' = 1')
+                    ->where($this->name($db, 'type') . ' = :type')
+                    ->where($this->name($db, 'folder') . ' = :folder')
+                    ->where($this->name($db, 'element') . ' = :element')
                     ->bind(':type', $kind)
                     ->bind(':folder', $folder)
                     ->bind(':element', $element),
@@ -81,19 +80,19 @@ class PlgSystemPopupsInstallerScript
 
     public function uninstall(InstallerAdapter $adapter): bool
     {
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
         $trashed = self::TRASHED;
 
         try {
+            $db = $this->db();
             // Still known: Joomla runs this before it deletes the plugin's row.
             $id = $this->articleId($db);
 
             if ($id > 0) {
                 $db->setQuery(
                     $db->createQuery()
-                        ->update($db->quoteName('#__content'))
-                        ->set($db->quoteName('state') . ' = :trashed')
-                        ->where($db->quoteName('id') . ' = :id')
+                        ->update($this->name($db, '#__content'))
+                        ->set($this->name($db, 'state') . ' = :trashed')
+                        ->where($this->name($db, 'id') . ' = :id')
                         ->bind(':trashed', $trashed, ParameterType::INTEGER)
                         ->bind(':id', $id, ParameterType::INTEGER),
                 )->execute();
@@ -110,16 +109,17 @@ class PlgSystemPopupsInstallerScript
     }
 
     /** Joomla lists only articles with a workflow stage, and up to 0.10.3 the plugin's article had none (see SiteArticle::keep()). */
-    private function listArticle(DatabaseInterface $db): void
+    private function listArticle(): void
     {
         try {
+            $db = $this->db();
             $id = $this->articleId($db);
             $article = new Content($db);
 
-            if ($db instanceof DatabaseDriver && $id > 0 && $article->load($id)) {
+            if ($id > 0 && $article->load($id)) {
                 $app = Factory::getApplication();
                 $workflow = new Workflow('com_content.article', $app instanceof CMSApplication ? $app : null, $db);
-                $stage = $workflow->getAssociation($id) === null ? (int) $workflow->getDefaultStageByCategory((int) $article->catid) : 0;
+                $stage = $workflow->getAssociation($id) === null ? (int) $workflow->getDefaultStageByCategory(is_numeric($article->catid) ? (int) $article->catid : 0) : 0;
 
                 if ($stage > 0) {
                     $workflow->createAssociation($id, $stage);
@@ -132,18 +132,18 @@ class PlgSystemPopupsInstallerScript
     }
 
     /** The article's id in the plugin's params; 0 = the site has none. */
-    private function articleId(DatabaseInterface $db): int
+    private function articleId(DatabaseDriver $db): int
     {
         $kind = 'plugin';
         $folder = 'system';
         $element = 'popups';
         $params = $db->setQuery(
             $db->createQuery()
-                ->select($db->quoteName('params'))
-                ->from($db->quoteName('#__extensions'))
-                ->where($db->quoteName('type') . ' = :type')
-                ->where($db->quoteName('folder') . ' = :folder')
-                ->where($db->quoteName('element') . ' = :element')
+                ->select($this->name($db, 'params'))
+                ->from($this->name($db, '#__extensions'))
+                ->where($this->name($db, 'type') . ' = :type')
+                ->where($this->name($db, 'folder') . ' = :folder')
+                ->where($this->name($db, 'element') . ' = :element')
                 ->bind(':type', $kind)
                 ->bind(':folder', $folder)
                 ->bind(':element', $element),
@@ -151,5 +151,25 @@ class PlgSystemPopupsInstallerScript
         $params = is_string($params) ? json_decode($params, true) : null;
 
         return is_array($params) && is_numeric($params[self::PARAM] ?? null) ? (int) $params[self::PARAM] : 0;
+    }
+
+    /**
+     * Joomla's container promises nothing about what it returns; its tables and workflows take the driver itself, and on
+     * Joomla 5.4 only the driver has createQuery(). No class of the plugin is used here: an update runs this file of the
+     * new version beside the classes of the old one.
+     */
+    private function db(): DatabaseDriver
+    {
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+
+        return $db instanceof DatabaseDriver ? $db : throw new \UnexpectedValueException('Joomla has no database driver');
+    }
+
+    /** quoteName() declares "array|string" whatever it is given; one name gives one string. */
+    private function name(DatabaseDriver $db, string $name): string
+    {
+        $quoted = $db->quoteName($name);
+
+        return is_string($quoted) ? $quoted : throw new \UnexpectedValueException('quoteName() gave no string for ' . $name);
     }
 }
