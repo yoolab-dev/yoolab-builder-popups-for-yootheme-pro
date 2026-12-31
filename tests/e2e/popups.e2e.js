@@ -449,12 +449,30 @@ async (first) => {
     await page.evaluate(() => document.getElementById('offer-anchor').scrollIntoView());
     check('visible: opens when the element is visible', await waitOpen('Visible offer', 2000));
 
-    await fresh('idle');
-    await page.waitForTimeout(1000);
-    await page.mouse.move(200, 200);
-    await page.waitForTimeout(1300);
-    check('idle: activity resets the timer', (await openDialogs()).length === 0);
-    check('idle: opens after inactivity', await waitOpen('Idle offer', 3000));
+    // The popup opens 2 s after the last activity. This check used to move the pointer 1 s after the page loaded and to
+    // look 1.3 s later; with five sites side by side the browser can deliver the move late, or the look comes late, and
+    // then an open popup says nothing about the plugin. The page measures the moments itself: when the pointer was last
+    // seen moving before the popup opened, and when it opened. A try in which the move of this test was not seen in time
+    // is repeated, three times at most; a popup that opens less than 2 s after a move the page saw fails at once.
+    let idle = null; // milliseconds between the last move and the opening; -1: it never opened
+    for (let attempt = 0; attempt < 3 && idle === null; attempt++) {
+      await fresh('idle');
+      await page.evaluate(() => {
+        const seen = window.e2eIdle = { start: performance.now(), moved: 0, opened: 0 };
+        addEventListener('pointermove', () => { if (!seen.opened) seen.moved = performance.now(); }, { capture: true, passive: true });
+        document.addEventListener('popups:open', () => { seen.opened ||= performance.now(); });
+      });
+      await page.waitForTimeout(1000);
+      await page.mouse.move(200 + attempt, 200);
+      const opened = await waitOpen('Idle offer', 6000);
+      const seen = await page.evaluate(() => window.e2eIdle);
+      if (!opened) idle = -1;
+      // The move of this test comes a second after the listener; one seen earlier is the browser's own, on a fresh page.
+      else if (seen.opened > 0 && seen.moved - seen.start >= 800) idle = seen.opened - seen.moved;
+    }
+    check('idle: activity resets the timer', idle !== null && idle >= 1900,
+      idle === null ? 'the move was late or not seen, three times' : idle === -1 ? 'the popup never opened' : `opened ${Math.round(idle)} ms after the last move`);
+    check('idle: opens after inactivity', idle !== null && idle !== -1);
 
     await fresh('event');
     await page.evaluate(() => document.querySelector('.other-form').dispatchEvent(new CustomEvent('wpcf7mailsent', { bubbles: true })));
