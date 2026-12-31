@@ -51,6 +51,17 @@ $page = static fn(array $elements): string => '<!-- ' . wp_json_encode(
 $host = $headline('Host page content');
 $pages = [];
 
+// A second administrator, for the popups suite. The picker suite logs in as "admin" at the same moment, and WordPress keeps
+// the sessions of one user in one row: of two logins at once, one loses its session (10 of 10 times when tried).
+if (!username_exists('popups-e2e-admin')) {
+    $second = wp_insert_user(['user_login' => 'popups-e2e-admin', 'user_pass' => 'yootheme-local-123', 'user_email' => 'popups-e2e-admin@example.test', 'role' => 'administrator']);
+
+    if (is_wp_error($second)) {
+        fwrite(STDERR, 'second administrator: ' . $second->get_error_message() . "\n");
+        exit(1);
+    }
+}
+
 // Delay trigger, once per session; content includes a text field and an image (lazy via <template>).
 $pages['delay'] = $upsert('popups-e2e-delay', 'Popups e2e Delay', $page([
     $host,

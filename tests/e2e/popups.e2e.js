@@ -549,7 +549,7 @@ async (first) => {
     };
     await page.route('**/cdn-cgi/trace', onTrace);
     await fresh('geo');
-    check('geo: show list opens for a listed country', await waitOpen('Geo BR', 3000));
+    check('geo: show list opens for a listed country', await waitOpen('Geo BR', 6000)); // 3 s were too few for Firefox on a busy machine
     check('geo: hide list lets other countries through', await waitOpen('Geo not US', 2000));
     await page.waitForTimeout(300);
     check('geo: country outside the show list stays closed', !(await openDialogs()).includes('Geo PT'), (await openDialogs()).join(','));

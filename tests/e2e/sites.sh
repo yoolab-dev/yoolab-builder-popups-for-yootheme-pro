@@ -56,8 +56,9 @@ for try in 1 2 3; do
         curl -s -o /dev/null "${base[$site]}$(sed -E 's/^\{"[^"]+":"([^"]+)".*/\1/' "$work/pages.json")"
     fi
     # Both browser suites at the same time: each has its own browser session, and the page the picker suite saves is in no other test.
+    # On WordPress each logs in as another administrator (fixtures.php says why).
     popups=0 picker=0
-    "$here/run.sh" popups >"$work/popups.txt" 2>&1 &
+    POPUPS_E2E_LOGIN="$([[ $kind == joomla ]] && echo admin || echo popups-e2e-admin):yootheme-local-123" "$here/run.sh" popups >"$work/popups.txt" 2>&1 &
     job=$!
     "$here/run.sh" picker >"$work/picker.txt" 2>&1 || picker=$?
     wait "$job" || popups=$?
