@@ -23,18 +23,25 @@ async (first) => {
   // A runner that quietly falls back to Chrome would record a test that never ran.
   const agent = await first.evaluate(() => navigator.userAgent);
   check(`runs in ${wanted}`, (/Firefox\//.test(agent) ? 'firefox' : /Chrome\//.test(agent) ? 'chrome' : 'webkit') === wanted, agent);
+  // What must happen is waited for this long: the sites are tested side by side, and a browser can take seconds on a busy machine.
+  const LONG = 15000;
   const until = (page, timeout, test, value) => page.waitForFunction(test, value, { timeout, polling: 20 }).then(() => true, () => false);
 
-  // UIkit sets its elements up over some frames: finished is the page that has not changed for a tenth of a second.
+  // UIkit sets its elements up over some frames: finished is the page that has not changed for a tenth of a second and for
+  // six frames. The time alone would do on a machine that draws every frame in time; on a busy one a frame can take longer.
   async function finished(page) {
-    await until(page, 8000, () => document.readyState === 'complete' && window.UIkit && window.UIkit._initialized !== false);
-    await page.evaluate(() => new Promise((done) => {
-      const finish = () => { observer.disconnect(); done(); };
-      const observer = new MutationObserver(() => { clearTimeout(quiet); quiet = setTimeout(finish, 100); });
-      let quiet = setTimeout(finish, 100);
+    await until(page, LONG, () => document.readyState === 'complete' && window.UIkit && window.UIkit._initialized !== false);
+    await page.evaluate((limit) => new Promise((done) => {
+      const start = performance.now();
+      let changed = start, frames = 0;
+      const observer = new MutationObserver(() => { changed = performance.now(); frames = 0; });
       observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true });
-      setTimeout(finish, 3000);
-    }));
+      requestAnimationFrame(function look(now) {
+        if ((frames++ < 6 || now - changed < 100) && now - start < limit) return void requestAnimationFrame(look);
+        observer.disconnect();
+        done();
+      });
+    }), LONG);
   }
 
   // A new visitor's page, with axe-core in it. Not as a script element: a Content-Security-Policy does not stop this.
@@ -43,6 +50,8 @@ async (first) => {
     await context.addInitScript({ path: 'node_modules/axe-core/axe.min.js' });
     await context.addInitScript(() => {
       window.e2eClosed = [];
+      window.e2eBlurs = 0; // how often the window was told that it lost the focus
+      addEventListener('blur', () => { window.e2eBlurs++; });
       document.addEventListener('popups:close', (event) => window.e2eClosed.push(event.detail.key));
     });
     const page = await context.newPage();
@@ -50,7 +59,7 @@ async (first) => {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(url, { waitUntil: 'load' });
     await finished(page);
-    if (mode === 'with') await until(page, 4000, () => window.BuilderPopups && !Array.isArray(window.BuilderPopups));
+    if (mode === 'with') await until(page, LONG, () => window.BuilderPopups && !Array.isArray(window.BuilderPopups));
     return { context, page, errors };
   }
 
@@ -78,10 +87,12 @@ async (first) => {
     const stops = from ? [await focused(page)].filter(Boolean) : [];
     let end = 'no end after 100 elements';
     while (stops.length < 100) {
+      const blurs = await page.evaluate(() => window.e2eBlurs);
       await page.keyboard.press('Tab');
-      // Firefox moves the focus a moment after the key.
-      if (stops.length) await until(page, 500, (n) => (window.e2eStops ?? [])[n] !== document.activeElement, stops.at(-1).n);
-      else await until(page, 500, () => document.activeElement && document.activeElement !== document.body);
+      // Firefox moves the focus a moment after the key. Past the last element of a modal popup it gives the focus to its own
+      // controls: for the page the element keeps it, and the window is told that it lost the focus.
+      if (stops.length) await until(page, LONG, ([n, blurs]) => (window.e2eStops ?? [])[n] !== document.activeElement || window.e2eBlurs > blurs, [stops.at(-1).n, blurs]);
+      else await until(page, LONG, () => document.activeElement && document.activeElement !== document.body);
       const stop = await focused(page);
       if (!stop || stop.n === stops[0]?.n) { end = ''; break; }
       if (stops.some((s) => s.n === stop.n)) { end = `after ${what(stops.at(-1))} the focus is on ${what(stop)} again`; break; }
@@ -122,15 +133,15 @@ async (first) => {
     return { open: open.map((d) => d.dataset.popupsDialog).sort(), modal: open.filter((d) => d.matches(':modal')).map((d) => d.dataset.popupsDialog) };
   });
   // Open, and drawn: a popup comes in over a third of a second, and what is still on its way does not count as shown.
-  const isOpen = async (page, key, timeout = 4000) => {
+  const isOpen = async (page, key, timeout = LONG) => {
     const open = await until(page, timeout, (key) => document.querySelector(`dialog[data-popups-dialog="${key}"]`)?.open === true, key);
-    await page.evaluate(() => Promise.race([Promise.allSettled(document.getAnimations().map((a) => a.finished)), new Promise((done) => setTimeout(done, 2000))]));
+    await page.evaluate((limit) => Promise.race([Promise.allSettled(document.getAnimations().map((a) => a.finished)), new Promise((done) => setTimeout(done, limit))]), LONG);
     return open;
   };
   // Closed, and the plugin has heard of it: the browser tells "close" a frame later, and only then does the plugin put the
   // focus on what opened the popup. A visitor's next key comes after that; this script would be faster.
   const heard = new Map();
-  const isClosed = async (page, key, timeout = 2000) => {
+  const isClosed = async (page, key, timeout = LONG) => {
     const times = heard.get(page) ?? heard.set(page, {}).get(page);
     const closed = await until(page, timeout, ([key, n]) => !document.querySelector(`dialog[data-popups-dialog="${key}"]`)?.open && window.e2eClosed.filter((k) => k === key).length > n, [key, times[key] ?? 0]);
     if (closed) times[key] = (times[key] ?? 0) + 1;
@@ -142,8 +153,8 @@ async (first) => {
     await page.keyboard.press('Enter');
   };
   // The focus comes back a moment after the popup closed (the browser tells "close" later).
-  const focusOn = (page, selector) => until(page, 1000, (selector) => document.activeElement?.matches(selector), selector);
-  const focusIn = (page, key) => until(page, 1000, (key) => !!document.activeElement?.closest(`dialog[data-popups-dialog="${key}"]`), key);
+  const focusOn = (page, selector) => until(page, LONG, (selector) => document.activeElement?.matches(selector), selector);
+  const focusIn = (page, key) => until(page, LONG, (key) => !!document.activeElement?.closest(`dialog[data-popups-dialog="${key}"]`), key);
   // What can take the focus outside that popup, asked of each link, button and field that shows. The focus goes back after.
   const outside = (page, key) => page.evaluate((key) => {
     const dialog = document.querySelector(`dialog[data-popups-dialog="${key}"]`), had = document.activeElement;
@@ -250,7 +261,7 @@ async (first) => {
     // Out of it again, backwards from its first element: a modal dialog would keep the focus here.
     await page.focus(`dialog[data-popups-dialog="${notice}"] [data-popups-close]`);
     await page.keyboard.press('Shift+Tab');
-    await until(page, 500, (key) => !document.activeElement?.closest(`dialog[data-popups-dialog="${key}"]`), notice);
+    await until(page, LONG, (key) => !document.activeElement?.closest(`dialog[data-popups-dialog="${key}"]`), notice);
     const out = await focused(page);
     check(`${name}, bar: Shift+Tab on its first element goes back to the page`, out && out.inside === '', out && what(out));
     check(`${name}, bar: the focus shows on each element inside`, inBar.every((s) => s.shown || s.known), inBar.filter((s) => !s.shown).map((s) => `${what(s)}: ${s.ring}`));

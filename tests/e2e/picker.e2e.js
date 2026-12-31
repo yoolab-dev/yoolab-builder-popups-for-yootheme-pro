@@ -12,8 +12,10 @@ async (page) => {
   const results = [];
   const check = (name, pass, detail = '') => results.push({ name, pass: !!pass, detail: String(detail) });
   const isJoomla = !!urls;
+  // What must happen is waited for this long: the sites are tested side by side, and an answer can take seconds on a busy machine.
+  const LONG = 15000;
   // Waits until the test is true, or gives up: the check that follows decides.
-  const until = async (test, timeout = 5000) => {
+  const until = async (test, timeout = LONG) => {
     for (const end = Date.now() + timeout; Date.now() < end; await page.waitForTimeout(50)) {
       if (await test().catch(() => false)) return;
     }
@@ -36,10 +38,14 @@ async (page) => {
     // WordPress puts the focus into the name field 200 ms after it printed the form. In Firefox and WebKit a focus that moves
     // between the two steps of a fill sends the password into the name field: the password field stays empty, the browser
     // asks for it and sends nothing. So the form is filled after that moment, and it must hold what was typed.
-    await page.waitForFunction(() => document.activeElement?.id === 'user_login', null, { timeout: 3000 }).catch(() => {});
-    await page.fill('#user_login', user);
-    await page.fill('#user_pass', password);
-    if (!await page.evaluate(([name, word]) => document.querySelector('#user_login').value === name && document.querySelector('#user_pass').value === word, [user, password])) throw new Error('the login form does not hold what was typed');
+    await page.waitForFunction(() => document.activeElement?.id === 'user_login', null, { timeout: LONG }).catch(() => {});
+    let typed = false;
+    for (let attempt = 0; attempt < 3 && !typed; attempt++) {
+      await page.fill('#user_login', user);
+      await page.fill('#user_pass', password);
+      typed = await page.evaluate(([name, word]) => document.querySelector('#user_login').value === name && document.querySelector('#user_pass').value === word, [user, password]);
+    }
+    if (!typed) throw new Error('the login form does not hold what was typed');
     await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('#wp-submit')]);
   }
 
@@ -153,10 +159,21 @@ async (page) => {
   const texts = () => page.evaluate(() => [...document.querySelectorAll('#popups-picker-e2e [role="option"]')].map((o) => o.textContent.toLowerCase()));
   check('field: combobox with list autocomplete', (await input.getAttribute('aria-autocomplete')) === 'list');
 
+  // Enter while the list still shows the answer to an older search must pick nothing. On a busy machine the answer to the new
+  // search came before the key, and Enter rightly picked from it. So the choices of the empty search are listed first (what a
+  // too-early Enter would pick from), and the answer to the typed search is held back until the key was pressed.
   await input.click();
+  await answered();
+  let pressed;
+  const untilPressed = new Promise((resolve) => { pressed = resolve; });
+  const typedSearch = (u) => /popups(%2F|\/)options/.test(u.href) && /[?&]search=[^&]+/.test(u.search);
+  const held = async (route) => { await untilPressed; await route.continue().catch(() => {}); };
+  await page.route(typedSearch, held);
+  const choices = await texts();
   await input.fill(term);
   await input.press('Enter');
-  check('field: Enter before the search answers picks nothing', (await value()).length === 0);
+  check('field: Enter before the search answers picks nothing', choices.length > 0 && (await value()).length === 0, `${choices.length} choices listed, picked ${JSON.stringify(await value())}`);
+  pressed();
   const listed = await page
     .waitForFunction(
       (t) => {
@@ -164,9 +181,10 @@ async (page) => {
         return options.length > 0 && options.every((o) => o.textContent.toLowerCase().includes(t.toLowerCase()));
       },
       term,
-      { timeout: 5000 },
+      { timeout: LONG },
     )
     .then(() => true, () => false);
+  await page.unroute(typedSearch, held);
   check('field: typing lists matching options', listed);
   const optionId = await page.locator('#popups-picker-e2e [role="option"] .popups-picker-id').first().textContent().catch(() => '');
   check('field: options show the id, faded, in front of the name', isJoomla ? /^#\d+$/.test(optionId) : optionId === `#${pageId}`, optionId);
