@@ -95,3 +95,77 @@ it('answers valid UTF-8 even when a title in the database is not', function () {
     expect(json_encode($answer, JSON_THROW_ON_ERROR))->toBeString()
         ->and($answer['options'][0]['value'])->toBe('category:cafe');
 });
+
+it('answers exactly nothing for a source nobody knows, without asking the adapter', function (mixed $source) {
+    $asked = 0;
+    $build = function () use (&$asked): array {
+        $asked++;
+
+        return [['text' => 'Home', 'value' => '2']];
+    };
+
+    expect(OptionSearch::answer($build, $source, '', []))->toBe(['options' => [], 'more' => false])
+        ->and($asked)->toBe(0);
+})->with([
+    'another name' => ['users'],
+    'a list' => [['pages']],
+    'nothing' => [null],
+]);
+
+it('filters nothing out of a list that belongs to no known source', function () {
+    expect(OptionSearch::filter(['users' => [['text' => 'Admin', 'value' => '1']]], 'users', ''))->toBe(['options' => [], 'more' => false]);
+});
+
+it('searches for the typed text without the spaces around it, from its first character', function () use ($lists) {
+    expect(OptionSearch::filter($lists, 'pages', "  enter \n")['options'])->toHaveCount(1)
+        ->and(OptionSearch::filter($lists, 'pages', 'zHome')['options'])->toBe([])
+        ->and(OptionSearch::answer(fn(): array => $lists['pages'], 'pages', ' zHome', [])['options'])->toBe([]);
+});
+
+it('hands the adapter the picked values as a list of texts, 1000 at most', function (mixed $picked, array $values) {
+    $got = null;
+    $build = function (string $source, string $search, array $picked) use (&$got): array {
+        $got = $picked;
+
+        return [];
+    };
+    OptionSearch::answer($build, 'pages', '', $picked);
+
+    expect($got)->toBe($values);
+})->with([
+    'a list with other things in it' => [[2, '13', null, ['20'], '20'], ['13', '20']],
+    'a list with keys' => [['a' => '2', 5 => '13'], ['2', '13']],
+    'a JSON list' => ['["2","13"]', ['2', '13']],
+    'a JSON object' => ['{"a":"2","b":13}', ['2']],
+    'a text that is no JSON' => ['2,13', []],
+    'a number' => [13, []],
+    'more than 1000' => [array_map('strval', range(1, 1001)), array_map('strval', range(1, 1000))],
+]);
+
+it('gives every choice once, as texts, with a hint and a group only where there is one', function () {
+    $lists = ['types' => [
+        ['text' => 'Five', 'value' => 5, 'hint' => ''],
+        ['text' => 'Five again', 'value' => '5'],
+        ['text' => 'No value'],
+        ['value' => 'post'],
+        ['options' => [['text' => 'Grouped', 'value' => 'g', 'hint' => 7], ['text' => 'No value either']]],
+        ['label' => 'Shop', 'options' => ['x' => ['text' => 'Product', 'value' => 'product']]],
+        ['text' => 'Last', 'value' => 'last'],
+    ]];
+
+    expect(OptionSearch::filter($lists, 'types', ''))->toBe(['options' => [
+        ['text' => 'Five', 'value' => '5'],
+        ['text' => 'post', 'value' => 'post'],
+        ['text' => 'Grouped', 'value' => 'g', 'hint' => '7', 'group' => ''],
+        ['text' => 'Product', 'value' => 'product', 'group' => 'Shop'],
+        ['text' => 'Last', 'value' => 'last'],
+    ], 'more' => false]);
+});
+
+it('finds a choice by its hint, and one without a hint only by its name or value', function () {
+    $lists = ['pages' => [['text' => 'Home', 'value' => '2', 'hint' => 'front'], ['text' => 'About', 'value' => '3']]];
+
+    expect(OptionSearch::filter($lists, 'pages', 'FRONT')['options'])->toBe([['text' => 'Home', 'value' => '2', 'hint' => 'front']])
+        ->and(OptionSearch::filter($lists, 'pages', 'bou')['options'])->toBe([['text' => 'About', 'value' => '3']])
+        ->and(OptionSearch::filter($lists, 'pages', 'mutator')['options'])->toBe([]);
+});

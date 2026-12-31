@@ -21,6 +21,7 @@
     <source>
         <include>
             <directory>modules/popups/src</directory>
+            <file>modules/popups-wordpress/src/Updates.php</file>
         </include>
     </source>
 </phpunit>

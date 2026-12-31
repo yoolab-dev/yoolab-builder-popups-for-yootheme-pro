@@ -36,6 +36,10 @@
         "test": "pest --testsuite=Unit",
         "test:js": "node --test tests/js/*.test.mjs",
         "types:js": "npm run --silent types",
+        "mutate": [
+            "Composer\\Config::disableProcessTimeout",
+            "taskset -c 0-7 tests/mutation/run.sh"
+        ],
         "check": [
             "@lint",
             "@analyse",

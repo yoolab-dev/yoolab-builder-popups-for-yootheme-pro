@@ -49,6 +49,7 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 
 ```bash
 composer check                 # Pint, PHPStan level 10, JavaScript types, Pest, Node tests
+composer mutate                # do the unit tests notice a wrong core? Under a minute, see below
 opengrep scan --config p/php --config p/javascript --config p/secrets \
   --exclude vendor --exclude dist --exclude spike modules tests bin build
 ```
@@ -65,6 +66,13 @@ act -j check -P ubuntu-latest=catthehacker/ubuntu:act-latest --container-options
 
 The browser e2e needs YOOtheme Pro (commercial), so it stays local. Dependency updates:
 `.github/dependabot.yml` (weekly).
+
+**Mutation testing.** `composer mutate` changes the core and the update notice one detail at a time (`>` becomes `>=`, a
+call is removed) and runs the unit tests against each of some 1700 changes. The score is the share the tests noticed: 81 %
+today, and a run below the minimum in `tests/mutation/settings` fails. When it falls, a change came without a test that
+would notice it going wrong; the run names each change that got through. How to read it, and which ones are known to
+stay: [`tests/mutation/README.md`](tests/mutation/README.md). It runs before every push of plugin code, and CI runs
+it in its own job.
 
 ## Layout
 

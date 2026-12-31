@@ -12,6 +12,12 @@ namespace {
             public function __construct(public int $ID, public string $post_type = 'page') {}
         }
     }
+    if (!class_exists('WP_Term')) {
+        class WP_Term
+        {
+            public function __construct(public string $slug, public string $taxonomy) {}
+        }
+    }
 }
 
 namespace YoolabPopups {
@@ -41,10 +47,10 @@ namespace YoolabPopups {
         return [];
     }
 
-    /** @return list<object> */
-    function wp_get_post_terms(int $id, array $taxonomies): array
+    /** @return list<object>|object WordPress answers with an error object when a taxonomy is unknown */
+    function wp_get_post_terms(int $id, array $taxonomies): array|object
     {
-        return [];
+        return $GLOBALS['popupsQuery']['terms'] ?? [];
     }
 
     function has_filter(string $hook): bool
@@ -87,6 +93,53 @@ namespace {
             ->and(popupsPage(singular: true)->locked)->toBeFalse()
             ->and(popupsPage(home: true)->locked)->toBeFalse();
     });
+
+    it('WordPress: a post has its categories and tags, by slug and by taxonomy, each once and in lower case', function () {
+        $GLOBALS['popupsQuery'] = ['object' => new \WP_Post(7, 'post'), 'singular' => true, 'home' => false, 'password' => false, 'terms' => [
+            new \WP_Term('News', 'category'), new \WP_Term('sale', 'post_tag'), new \WP_Term('news', 'post_tag'),
+        ]];
+
+        expect((new \ReflectionMethod(Page::class, 'wordpress'))->invoke(null))
+            ->toEqual(new Page('post', ['news', 'category:news', 'sale', 'post_tag:sale', 'post_tag:news'], 'en_us', 7, false));
+    });
+
+    it('WordPress: a post whose terms cannot be read has none', function () {
+        $GLOBALS['popupsQuery'] = ['object' => new \WP_Post(7, 'post'), 'singular' => true, 'home' => false, 'password' => false, 'terms' => (object) ['errors' => ['invalid_taxonomy']]];
+
+        expect((new \ReflectionMethod(Page::class, 'wordpress'))->invoke(null))->toEqual(new Page('post', [], 'en_us', 7, false));
+    });
+
+    it('WordPress: a list of a category or tag has that term, and nothing of a page', function () {
+        $GLOBALS['popupsQuery'] = ['object' => new \WP_Term('Sale', 'product_cat'), 'singular' => false, 'home' => false, 'password' => false];
+
+        expect((new \ReflectionMethod(Page::class, 'wordpress'))->invoke(null))->toEqual(new Page(null, ['sale', 'product_cat:sale'], 'en_us'));
+    });
+
+    it('WordPress: a page that is no post and no term is unknown, and open', function (?object $object) {
+        // Search results, a date archive, an author: WordPress says "singular" or "home" for none of them, but a wrong answer
+        // there must not be read as a post.
+        foreach ([[false, false], [true, false], [false, true]] as [$singular, $home]) {
+            $GLOBALS['popupsQuery'] = ['object' => $object, 'singular' => $singular, 'home' => $home, 'password' => true];
+
+            expect((new \ReflectionMethod(Page::class, 'wordpress'))->invoke(null))->toEqual(new Page(null, [], 'en_us'));
+        }
+    })->with([
+        'nothing' => [null],
+        'an author' => [(object) ['ID' => 3, 'post_type' => 'page']],
+    ]);
+
+    it('reads a language code whatever its case and its spaces', function (?string $code, ?string $language) {
+        expect(Page::normaliseLanguage($code))->toBe($language);
+    })->with([
+        'pt-BR' => ['pt-BR', 'pt_br'],
+        'spaces around' => ["  en_GB \n", 'en_gb'],
+        'three letters' => ['ast', 'ast'],
+        'a script' => ['zh-Hant-TW', 'zh_hant_tw'],
+        'one letter' => ['e', null],
+        'a word' => ['english', null],
+        'empty' => ['', null],
+        'nothing' => [null, null],
+    ]);
 
     it('Joomla: an error status means the page is refused', function () {
         $refused = new \ReflectionMethod(Page::class, 'refused');
