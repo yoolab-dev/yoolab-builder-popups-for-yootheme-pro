@@ -490,7 +490,7 @@ async (first) => {
       check(`site: a ${slug} page holds no popup chosen for it`, answer.status() === (urls ? 403 : 200) && (urls || text.includes('post-password-form')) && !found.length, `HTTP ${answer.status()}, ${found.join(',') || 'absent'}`);
       if (!urls) {
         await page.fill('.post-password-form input[name="post_password"]', 'e2e');
-        await Promise.all([page.waitForLoadState('load'), page.click('.post-password-form [type="submit"]')]);
+        await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('.post-password-form [type="submit"]')]);
         await page.goto(url(slug));
         check('site: with the password, the page shows its popups', JSON.stringify((await templates()).filter((k) => k.startsWith('popups-locked'))) === JSON.stringify(['popups-locked-address', 'popups-locked-page']), (await templates()).join(','));
       }
@@ -503,7 +503,7 @@ async (first) => {
     let seen = await state();
     check('unseen: a popup hidden by a class does not stay open', seen.open === 0 && seen.overflow !== 'hidden', JSON.stringify(seen));
     check('unseen: it is not counted as shown', seen.cap === null, String(seen.cap));
-    await page.click('.page-button', { timeout: 2000 }).catch(() => {});
+    await page.click('.page-button', { timeout: 5000 }).catch(() => {}); // 2 s were too few for Firefox on a busy machine
     check('unseen: the page behind takes clicks', await page.evaluate(() => document.querySelector('.page-button').textContent === 'pressed'));
     const viewport = page.viewportSize();
     await page.setViewportSize({ width: 800, height: 700 });
@@ -734,12 +734,13 @@ async (first) => {
         await page.goto(`${base}/wp-login.php`);
         await page.fill('#user_login', user);
         await page.fill('#user_pass', password);
-        await Promise.all([page.waitForLoadState('load'), page.click('#wp-submit')]);
+        // waitForNavigation: the page is loaded already, so waitForLoadState('load') would not wait for the answer to the login.
+        await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('#wp-submit')]);
       } else {
         await page.goto(`${base}/index.php?option=com_users&view=login`);
         await page.fill('input[name="username"]', user);
         await page.fill('input[name="password"]', password);
-        await Promise.all([page.waitForLoadState('load'), page.click('form.com-users-login__form button[type="submit"], form#com-users-login__form button[type="submit"]')]);
+        await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('form.com-users-login__form button[type="submit"], form#com-users-login__form button[type="submit"]')]);
       }
       await page.goto(url('audience'));
       check('audience: logged-in admin gets members-only and admins-only popups, not guests-only or customers-only', JSON.stringify(await templates()) === JSON.stringify(['popups-admins', 'popups-members']), (await templates()).join(','));

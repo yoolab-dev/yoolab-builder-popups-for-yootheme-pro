@@ -30,12 +30,12 @@ async (page) => {
     await page.goto(`${base}/administrator/index.php`);
     await page.fill('input[name="username"]', user);
     await page.fill('input[name="passwd"]', password);
-    await Promise.all([page.waitForLoadState('load'), page.click('#btn-login-submit')]);
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('#btn-login-submit')]);
   } else {
     await page.goto(`${base}/wp-login.php`);
     await page.fill('#user_login', user);
     await page.fill('#user_pass', password);
-    await Promise.all([page.waitForLoadState('load'), page.click('#wp-submit')]);
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('#wp-submit')]);
   }
 
   page.on('dialog', (d) => d.accept());
