@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Every suite on the lab's sites, from freshly built zips: installs the plugin and its test pages, then uses them in a browser
-# (run.sh popups, run.sh picker). What needs no browser runs in Chrome's run only: the text of restricted popups (stored-text.sh;
+# (run.sh popups, run.sh picker), then the keyboard and axe-core on one page with the plugin off and with it on (run.sh a11y).
+# What needs no browser runs in Chrome's run only: the text of restricted popups (stored-text.sh;
 # on Joomla once more with YOOtheme's own plugin off, when Joomla prints an article as it is stored) and the plugin's own faults
 # (faults.sh). PHP must report nothing about the plugin meanwhile; on the two sites with the newest PHP that includes
 # deprecations and notices. Start the lab first: tests/e2e/lab/setup.sh
@@ -30,7 +31,8 @@ site="$sites"
 kind="$([[ $site == wordpress* ]] && echo wordpress || echo joomla)"
 work="$(mktemp -d)"
 stored= # set while YOOtheme's plugin is off
-trap '[[ -z "$stored" ]] || yootheme "$site" on; rm -rf "${work:?}"' EXIT
+off=    # set while this plugin is off
+trap '[[ -z "$stored" ]] || yootheme "$site" on; [[ -z "$off" ]] || plugin "$site" on; rm -rf "${work:?}"' EXIT
 
 runs "$site"
 since="$(log_mark "$site")"
@@ -42,9 +44,9 @@ for try in 1 2 3; do
     if [[ "$kind" == joomla ]]; then
         style="$(sql "$site" "SELECT id FROM #__template_styles WHERE template = 'yootheme' AND home = '1'")"
         export POPUPS_E2E_URLS="$work/pages.json" POPUPS_E2E_CUSTOMIZER="/administrator/index.php?option=com_ajax&templateStyle=$style&p=customizer&format=html"
-        # Full text in the feeds, two of the test pages among it: stored-text.sh reads them. YOOtheme's plugin on: a run that was
-        # killed may have left it off.
-        sql "$site" "UPDATE #__extensions SET enabled = 1 WHERE element = 'yootheme' AND folder = 'system';
+        # Full text in the feeds, two of the test pages among it: stored-text.sh reads them. YOOtheme's plugin and this one on: a
+        # run that was killed may have left one off.
+        sql "$site" "UPDATE #__extensions SET enabled = 1 WHERE element IN ('yootheme', 'popups') AND folder = 'system';
             UPDATE #__extensions SET params = JSON_SET(params, '\$.feed_summary', '1') WHERE element = 'com_content' AND type = 'component';
             INSERT IGNORE INTO #__content_frontpage (content_id, ordering) SELECT id, id FROM #__content WHERE alias IN ('popups-e2e-audience', 'popups-e2e-click');
             UPDATE #__content SET featured = 1 WHERE alias IN ('popups-e2e-audience', 'popups-e2e-click')"
@@ -68,6 +70,32 @@ done
 for suite in popups picker; do
     echo "== $browser $site $suite"
     cat "$work/$suite.txt"
+done
+# The keyboard and axe-core. The page with the plugin off is the measure: what is wrong there is the theme's or the content's.
+# Then the same page with the plugin on, every popup closed and each one open (a11y.e2e.js). Void runs again, as above.
+for try in 1 2 3; do
+    a11y=0
+    rm -f "$work/seen.json"
+    for mode in without with; do
+        off=1
+        plugin "$site" "$([[ $mode == with ]] && echo on || echo off)"
+        [[ $mode == without ]] || off=
+        POPUPS_E2E_MODE="$mode" POPUPS_E2E_SEEN="$([[ $mode == with ]] || echo "$work/seen.json")" POPUPS_E2E_BEFORE="$([[ $mode == without ]] || echo "$work/seen.json")" \
+            "$here/run.sh" a11y >"$work/a11y-$mode.txt" 2>&1 || a11y=$?
+        # Without its measure the second run has nothing to compare with.
+        [[ $a11y == 0 || ($a11y == 1 && -s "$work/seen.json") ]] || break
+    done
+    [[ -z "$off" ]] || plugin "$site" on
+    off=
+    [[ $a11y == 75 ]] || break
+    echo "$site: void$([[ $try == 3 ]] || echo ", run again"). $(sed -n '/^void\. /{s///p;q}' "$work"/a11y-*.txt)"
+done
+[[ $a11y != 75 ]] || echo "FAIL $site: void three times, too many containers start and stop on this machine"
+[[ $a11y == 0 ]] || failed=1
+for mode in without with; do
+    [[ -f "$work/a11y-$mode.txt" ]] || continue
+    echo "== $browser $site a11y, $mode the plugin"
+    cat "$work/a11y-$mode.txt"
 done
 silent "$site" "in the browser" "$since"
 if [[ "$browser" == chrome ]]; then

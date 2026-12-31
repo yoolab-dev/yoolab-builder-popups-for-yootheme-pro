@@ -118,6 +118,22 @@ $scenarios = [
         $html('<button type="button" class="page-button">Page button</button>'),
         $popup(['title' => 'Cookie-free notice', 'layout' => 'bar-bottom', 'trigger' => 'load'] + $always, [$headline('E2E-BAR-CONTENT')]),
     ],
+    // Accessibility (a11y.e2e.js): the same page as in fixtures.php.
+    'a11y' => [$host,
+        $html('<p><a href="#tm-main" class="a11y-before">Before</a> <button type="button" class="uk-button uk-button-default a11y-open" data-popups-open="popups-a11y-offer">Open the offer</button> <a href="#popups-a11y-offer" class="a11y-link">Offer link</a> <button type="button" class="uk-button uk-button-default a11y-notice" data-popups-open="popups-a11y-notice">Open the notice</button> <a href="#tm-main" class="a11y-after">After</a></p>'),
+        $popup(['title' => 'A11y offer', 'trigger' => 'click', 'popup_key' => 'a11y-offer'], [
+            $headline('E2E-A11Y-OFFER'),
+            $html('<p><a href="#popups-a11y-more" class="a11y-swap">More about it</a> <a href="#tm-main" class="a11y-inside">A link inside</a></p>'),
+        ]),
+        $popup(['title' => 'A11y more', 'trigger' => 'click', 'popup_key' => 'a11y-more'], [
+            $headline('E2E-A11Y-MORE'),
+            $html('<p><a href="#tm-main" class="a11y-more-link">A link in the second</a></p>'),
+        ]),
+        $popup(['title' => 'A11y notice', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'a11y-notice'], [
+            $headline('E2E-A11Y-NOTICE'),
+            $html('<p><a href="#tm-main" class="a11y-notice-link">A link in the notice</a></p>'),
+        ]),
+    ],
     'convert' => [$host, $popup(['title' => 'Convert offer', 'trigger' => 'load'] + $always, [
         $headline('E2E-CONVERT-CONTENT'),
         $html('<button type="button" data-popups-convert data-popups-close class="convert">Yes please</button>'),

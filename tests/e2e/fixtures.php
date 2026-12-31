@@ -148,6 +148,25 @@ $pages['bar'] = $upsert('popups-e2e-bar', 'Popups e2e Bar', $page([
     ]),
 ]));
 
+// Accessibility (a11y.e2e.js): links before and after the openers, a modal popup with a link to a second one, and a bar.
+// Every popup opens by a click only: with the plugin off the page has the same links and buttons.
+$pages['a11y'] = $upsert('popups-e2e-a11y', 'Popups e2e Accessibility', $page([
+    $host,
+    $html('<p><a href="#tm-main" class="a11y-before">Before</a> <button type="button" class="uk-button uk-button-default a11y-open" data-popups-open="popups-a11y-offer">Open the offer</button> <a href="#popups-a11y-offer" class="a11y-link">Offer link</a> <button type="button" class="uk-button uk-button-default a11y-notice" data-popups-open="popups-a11y-notice">Open the notice</button> <a href="#tm-main" class="a11y-after">After</a></p>'),
+    $popup(['title' => 'A11y offer', 'trigger' => 'click', 'popup_key' => 'a11y-offer'], [
+        $headline('E2E-A11Y-OFFER'),
+        $html('<p><a href="#popups-a11y-more" class="a11y-swap">More about it</a> <a href="#tm-main" class="a11y-inside">A link inside</a></p>'),
+    ]),
+    $popup(['title' => 'A11y more', 'trigger' => 'click', 'popup_key' => 'a11y-more'], [
+        $headline('E2E-A11Y-MORE'),
+        $html('<p><a href="#tm-main" class="a11y-more-link">A link in the second</a></p>'),
+    ]),
+    $popup(['title' => 'A11y notice', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'a11y-notice'], [
+        $headline('E2E-A11Y-NOTICE'),
+        $html('<p><a href="#tm-main" class="a11y-notice-link">A link in the notice</a></p>'),
+    ]),
+]));
+
 // Conversion: a button with data-popups-convert stops an "always" popup for good.
 $pages['convert'] = $upsert('popups-e2e-convert', 'Popups e2e Convert', $page([
     $host,

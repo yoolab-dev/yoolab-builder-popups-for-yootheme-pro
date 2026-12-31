@@ -93,6 +93,14 @@ yootheme() { # <joomla site> <on|off>: YOOtheme's own plugin. Off, Joomla prints
     sql "$1" "UPDATE #__extensions SET enabled = $([[ $2 == on ]] && echo 1 || echo 0) WHERE element = 'yootheme' AND folder = 'system'"
     compose exec -T "$1" rm -rf cache/com_plugins cache/_system administrator/cache/com_plugins administrator/cache/_system
 }
+plugin() { # <site> <on|off>: this plugin. Off, the page is what the theme alone draws: the measure for a11y.e2e.js.
+    if [[ "$1" == wordpress* ]]; then
+        wp_on "$1" plugin "$([[ $2 == on ]] && echo activate || echo deactivate)" "$slug" >/dev/null
+    else
+        sql "$1" "UPDATE #__extensions SET enabled = $([[ $2 == on ]] && echo 1 || echo 0) WHERE element = 'popups' AND folder = 'system'"
+        compose exec -T "$1" rm -rf cache/com_plugins cache/_system administrator/cache/com_plugins administrator/cache/_system
+    fi
+}
 look_at_files() { # <site> <always|usual>: PHP looks at changed files every 2 s; a script that changes them all the time lets it look at every request.
     # Everything else runs with that default, as real sites do: it counts in the load test and in an update.
     # shellcheck disable=SC2016 # sh expands it
