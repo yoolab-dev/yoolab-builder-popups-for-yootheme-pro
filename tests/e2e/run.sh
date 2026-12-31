@@ -79,7 +79,9 @@ POPUPS_E2E_BASE="$base" WATCHED="$watched" node -e '
 ' "$root/tests/e2e/$suite.e2e.js" "$code"
 
 "$cli" -s="$session" open about:blank >/dev/null
-"$cli" -s="$session" --raw run-code --filename="$code" >"$out"
+# A suite that throws: playwright-cli says it in its output and ends with 0, the stand-in that drives Firefox and WebKit ends
+# with 1. Either way the output is read below, so the error is told ("unexpected output") instead of an empty report.
+"$cli" -s="$session" --raw run-code --filename="$code" >"$out" || true
 if void="$(grep -m1 -oE 'NETWORK CHANGED: Chrome dropped [0-9]+ .*' "$out")"; then
     echo "void. ${void:17:200}"
     exit 75

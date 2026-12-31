@@ -755,8 +755,13 @@ async (first) => {
       const [user, password] = [login.slice(0, at), login.slice(at + 1)];
       if (!urls) {
         await page.goto(`${base}/wp-login.php`);
+        // WordPress puts the focus into the name field 200 ms after it printed the form. In Firefox and WebKit a focus that moves
+        // between the two steps of a fill sends the password into the name field: the password field stays empty, the browser
+        // asks for it and sends nothing. So the form is filled after that moment, and it must hold what was typed.
+        await page.waitForFunction(() => document.activeElement?.id === 'user_login', null, { timeout: 3000 }).catch(() => {});
         await page.fill('#user_login', user);
         await page.fill('#user_pass', password);
+        if (!await page.evaluate(([name, word]) => document.querySelector('#user_login').value === name && document.querySelector('#user_pass').value === word, [user, password])) throw new Error('the login form does not hold what was typed');
         // waitForNavigation: the page is loaded already, so waitForLoadState('load') would not wait for the answer to the login.
         await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('#wp-submit')]);
       } else {
