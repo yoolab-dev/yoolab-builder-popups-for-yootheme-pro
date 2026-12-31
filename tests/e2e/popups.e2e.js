@@ -114,12 +114,33 @@ async (first) => {
     await page.mouse.move(5, 5);
     await allClosed(4000);
     check('auto-close: closes by itself after 2 s', (await openDialogs()).length === 0);
-    await page.click('.auto');
-    await waitOpen('Auto close', 2000);
-    const box = await page.evaluate(() => { const r = document.querySelector('dialog[open]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-    await page.mouse.move(box.x, box.y);
-    await page.waitForTimeout(2600);
-    check('auto-close: paused while the pointer is over it', (await openDialogs()).includes('Auto close'));
+    // The countdown starts when the popup opens, so the pointer has 2 s to get over it. With five sites side by side the
+    // browser can take longer, or lose the move. The page measures both moments: a try in which the pointer was late or
+    // never seen says nothing about the plugin and is repeated; a popup that closes under a pointer that was in time fails.
+    await page.evaluate(() => {
+      document.addEventListener('popups:open', () => { window.e2eAuto = { opened: performance.now(), over: 0 }; });
+      document.addEventListener('pointermove', (event) => {
+        const r = document.querySelector('dialog[open]')?.getBoundingClientRect();
+        const over = r && event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
+        if (over && window.e2eAuto && !window.e2eAuto.over) window.e2eAuto.over = performance.now();
+      }, { capture: true, passive: true });
+    });
+    let paused = null;
+    for (let attempt = 0; attempt < 3 && paused === null; attempt++) {
+      await page.click('.auto');
+      await waitOpen('Auto close', 2000);
+      const box = await page.evaluate(() => { const r = document.querySelector('dialog[open]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+      await page.mouse.move(box.x, box.y);
+      await page.waitForTimeout(2600);
+      const open = (await openDialogs()).includes('Auto close');
+      const { opened, over } = await page.evaluate(() => window.e2eAuto);
+      if (open || (over > 0 && over - opened < 1500)) paused = open;
+      else {
+        await page.mouse.move(5, 5);
+        await allClosed(4000);
+      }
+    }
+    check('auto-close: paused while the pointer is over it', paused === true, paused === null ? 'the pointer was late or not seen, three times' : '');
     await page.mouse.move(5, 5);
     await allClosed(4000);
     check('auto-close: resumes when the pointer leaves', (await openDialogs()).length === 0);
