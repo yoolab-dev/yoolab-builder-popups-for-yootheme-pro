@@ -82,7 +82,7 @@ modules/popups-wordpress/    WordPress only: Site-wide popups page, admin screen
 modules/popups-joomla/       Joomla only: Site-wide popups article, com_ajax admin page, render before </body>
 build/{wordpress,joomla}/    plugin entry files (from the YOOtheme Starter Plugin, MIT — see NOTICE)
 build/shared/                autoloader, copied into both packages
-stubs/                       YOOtheme, WordPress and Joomla signatures for PHPStan only
+stubs/                       for PHPStan only: YOOtheme's signatures, Polylang's two functions, constants a site sets itself
 tests/Unit/                  Pest (pure PHP)       tests/js/   Node test runner (runtime helpers)
 tests/e2e/                   browser checks against the local sandbox (see tests/e2e/README.md)
 spike/                       throwaway spike, kept for reference (not packaged)
@@ -94,10 +94,21 @@ Requires PHP ≥ 8.4, Composer and Node ≥ 22.
 
 ```bash
 composer install && npm ci
-composer check               # pint --test, phpstan (level 10), tsc, pest, node --test
+composer check               # pint --test, phpstan (level 10), tsc, pest, node --test;
+                             # a deprecation or a notice fails the unit tests, on every PHP
+composer mutate              # do the unit tests notice a wrong core? Under a minute
 bin/build.sh all 0.11.0      # dist/yoolab-builder-popups-for-yootheme-pro-{wordpress,joomla}-0.11.0.zip
-tests/e2e/run.sh             # needs the sandbox, see tests/e2e/README.md
+tests/e2e/lab/setup.sh       # WordPress, Joomla 6 and 5.4 with YOOtheme Pro (needs its zips); two more on the newest PHP
+tests/e2e/sites.sh all       # every popup in a browser, the pick lists, the keyboard and axe-core without and with the
+                             # plugin, restricted text, injected faults; PHP must report nothing about the plugin
+tests/e2e/upgrade.sh         # published release → this one → a later one, through each CMS's updater
 ```
+
+`npm ci` also brings axe-core for the browser tests; nothing of it is shipped. PHPStan checks the code against the CMSs'
+own code: WordPress through `php-stubs/wordpress-stubs`, Joomla through its official packages, which `composer analyse`
+downloads once (`bin/joomla-source.sh`, pinned by checksum) and reads on both lines (`phpstan.neon`,
+`phpstan.joomla5.neon`). Signatures written by hand exist only for YOOtheme Pro, which is proprietary, for two functions
+of Polylang, and for constants that each site sets itself. Details of the browser tests: [`tests/e2e/README.md`](tests/e2e/README.md).
 
 ## Install
 
@@ -112,7 +123,9 @@ deactivate the older one and delete it: your popups are kept. If you delete the 
 one is inactive, the Site-wide popups page goes to the trash; restore it from there. Joomla updates in
 place, and shows later versions in System → Update → Extensions.
 
-Requires **YOOtheme Pro 5.0.60 or newer**, PHP 8.4 or newer, and WordPress 6.7 or Joomla 5 or newer.
+Requires **YOOtheme Pro 5.0.60 or newer**, PHP 8.4 or newer, and WordPress 6.7 or Joomla 5 or newer. From the next
+version on, Joomla means the latest patch of each line that Joomla still maintains (today 5.4.12 and 6.2.2): the installer
+refuses an older site and says which version it needs.
 YOOtheme Pro 5.0.59 and older have a critical security hole of their own (CVE-2026-154967: anyone
 can run code on the server), so update it first. The plugin does not block older versions, but it is
 no longer tested on them.
