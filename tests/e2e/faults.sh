@@ -6,12 +6,16 @@
 # page, not in the REST API, not in a feed. Not covered, because no code of ours runs then: the entry file itself
 # (WordPress) or popups.php (Joomla) missing or cut short.
 #
-# Usage: tests/e2e/faults.sh [wordpress|joomla|joomla54|all]   (all: at the same time; needs `bin/build.sh all 0.0.0-dev`, or VERSION=<x.y.z>)
+# PHP must report nothing about the plugin while it is whole, and no deprecation at any time: a damaged file explains a
+# warning, never a deprecation.
+#
+# Usage: tests/e2e/faults.sh [all|"<site> <site>..."]   (several sites: at the same time; needs `bin/build.sh all 0.0.0-dev`, or VERSION=<x.y.z>)
+#   Sites: wordpress joomla joomla54 wordpress-php86 joomla-php85 (all: these five)
 set -euo pipefail
 # shellcheck source=tests/e2e/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 sites="${1:-all}"
-[[ "$sites" != all ]] || sites="wordpress joomla joomla54"
+[[ "$sites" != all ]] || sites="wordpress joomla joomla54 wordpress-php86 joomla-php85"
 if [[ "$sites" == *" "* ]]; then
     # shellcheck disable=SC2086 # one word per site
     side_by_side "$here/faults.sh" $sites
@@ -28,7 +32,7 @@ found() { grep -oE "$secret|Fatal error[^<]{0,80}" <<<"$1" | sort -u | tr '\n' '
 
 # <address>|<text that proves it is the right answer>
 doors() {
-    if [[ "$1" == wordpress ]]; then
+    if [[ "$1" == wordpress* ]]; then
         printf '%s\n' '/popups-e2e-audience/|Host page content' '/popups-e2e-site-a/|Host page content' \
             '/?rest_route=/wp/v2/pages&slug=popups-e2e-audience|Popups e2e Audience' \
             '/?pagename=popups-e2e-audience&feed=rss2&withoutcomments=1|<content:encoded>' '/wp-login.php|loginform'
@@ -54,8 +58,8 @@ works() { # <site> <when>: both kinds of popup are there
     check "$1, $2: site-wide popup" has "$second" E2E-SITE-A
 }
 
-kind="$([[ $site == wordpress ]] && echo wordpress || echo joomla)"
-[[ "$site" == wordpress ]] && folder="wp-content/plugins/$slug" top="$slug" || folder=plugins/system/popups top=popups
+kind="$([[ $site == wordpress* ]] && echo wordpress || echo joomla)"
+[[ "$kind" == wordpress ]] && folder="wp-content/plugins/$slug" top="$slug" || folder=plugins/system/popups top=popups
 zip="$root/dist/$slug-$kind-${VERSION:-0.0.0-dev}.zip"
 work="$(mktemp -d)"
 trap 'look_at_files "$site" usual; rm -rf "${work:?}"' EXIT
@@ -63,8 +67,10 @@ look_at_files "$site" always
 install_zip "$site" "$zip"
 fixtures "$site" >/dev/null
 addresses="$(doors "$site")"
+start="$(log_mark "$site")"
 hold "$site" "nothing broken"
 works "$site" "nothing broken"
+silent "$site" "nothing broken" "$start"
 
 unzip -q "$zip" -d "$work/zip"
 source="$work/zip/$top"
@@ -78,7 +84,7 @@ faults=('modules/popups/src/PopupSettings.php|public static function fromProps('
     'modules/popups/src/Visitor.php|public static function isLoggedIn(' 'modules/popups/src/StoredLayout.php|private static function holdsRestricted('
     'modules/popups/src/UniqueKeys.php|public static function assign(' 'modules/popups/src/SiteLayout.php|public static function popups('
     "modules/popups-$kind/src/RenderSitePopups.php|private function print(")
-[[ "$site" == wordpress ]] || faults+=('modules/popups/src/BodyEnd.php|public static function insert(')
+[[ "$kind" == wordpress ]] || faults+=('modules/popups/src/BodyEnd.php|public static function insert(')
 for fault in "${faults[@]}"; do
     file="${fault%%|*}" method="${fault#*|}"
     python3 -I - "$source/$file" "$method" >"$work/broken.php" <<'PY'
@@ -90,18 +96,18 @@ print(code[:body] + "        throw new \\Error('injected fault');\n" + code[body
 PY
     compose cp "$work/broken.php" "$site:/var/www/html/$folder/$file" >/dev/null 2>&1
     since="$(log_mark "$site")"
-    [[ "$site" != wordpress ]] || compose exec -T wordpress sh -c ': >wp-content/debug.log'
+    [[ "$kind" != wordpress ]] || compose exec -T "$site" sh -c ': >wp-content/debug.log'
     hold "$site" "fault in $method"
     log="$(log_since "$site" "$since")"
     check "$site, fault in $method: logged" has "$log" 'injected fault'
     restore "$file"
 done
-if [[ "$site" == wordpress ]]; then # the site's own rule breaks: nobody can say that the popup may be shown
+if [[ "$kind" == wordpress ]]; then # the site's own rule breaks: nobody can say that the popup may be shown
     hook=wp-content/mu-plugins/popups-e2e-broken.php
-    compose exec -T wordpress sh -c "echo '<?php add_filter(\"builder_popups_show\", function () { throw new Error(\"injected fault\"); });' >$hook"
+    compose exec -T "$site" sh -c "mkdir -p wp-content/mu-plugins && echo '<?php add_filter(\"builder_popups_show\", function () { throw new Error(\"injected fault\"); });' >$hook"
     hold "$site" "fault in the site's own hook"
     check "$site, fault in the site's own hook: no popup" lacks "$(get "${base[$site]}/popups-e2e-audience/")" E2E-GUESTS
-    compose exec -T wordpress rm "$hook"
+    compose exec -T "$site" rm "$hook"
 fi
 
 # 2. A damaged installation.
@@ -115,4 +121,5 @@ for file in "${files[@]}"; do
 done
 hold "$site" repaired
 works "$site" repaired
+silent "$site" "through all faults, deprecations" "$start" Deprecated
 finish "$site faults"

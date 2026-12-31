@@ -4,13 +4,16 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 slug=yoolab-builder-popups-for-yootheme-pro
 lab=popups-hardening-lab
-declare -A base=([wordpress]=http://localhost:8880 [joomla]=http://localhost:8881 [joomla54]=http://localhost:8882)
-declare -A database=([joomla]=joomla6 [joomla54]=joomla54)
+# A name that starts with "wordpress" is a WordPress site, any other a Joomla site. The last two run the newest PHP.
+declare -A base=([wordpress]=http://localhost:8880 [joomla]=http://localhost:8881 [joomla54]=http://localhost:8882
+    [wordpress-php86]=http://localhost:8883 [joomla-php85]=http://localhost:8884)
+declare -A database=([joomla]=joomla6 [joomla54]=joomla54 [joomla-php85]=joomla85)
 failed=0
 passed=0
 
 compose() { "$here/lab/compose.sh" "$@"; }
-wp() { docker exec -i "$lab-wp-cli-1" wp "$@" 2>/dev/null; } # stays on: a new container per command takes a second
+wp() { wp_on "${site:-wordpress}" "$@"; } # on the site the script works on
+wp_on() { docker exec -i "$lab-wp-cli${1#wordpress}-1" wp "${@:2}" 2>/dev/null; } # <site> <arguments>; wp-cli stays on: a new container per command takes a second
 prefix() { compose exec -T "$1" php -r 'include "configuration.php"; echo (new JConfig)->dbprefix;'; }
 sql() { compose exec -T db mariadb -uroot -plab-local "${database[$1]}" -N -e "${2//#__/$(prefix "$1")}"; }
 check() { # <name> <command...>: one line per check
@@ -24,23 +27,32 @@ finish() { echo "$1: $passed passed, $([[ $failed == 0 ]] && echo "none failed" 
 
 install_zip() { # <site> <zip on this machine>, through the CMS's own installer; $said is what the installer answered
     said=
-    if [[ "$1" == wordpress ]]; then
-        compose cp "$2" wordpress:/var/www/html/popups-test.zip >/dev/null 2>&1
-        said="$(docker exec -i "$lab-wp-cli-1" wp plugin install /var/www/html/popups-test.zip --force --activate 2>&1)"
-        compose exec -T wordpress rm -f popups-test.zip
+    if [[ "$1" == wordpress* ]]; then
+        compose cp "$2" "$1:/var/www/html/popups-test.zip" >/dev/null 2>&1
+        said="$(docker exec -i "$lab-wp-cli${1#wordpress}-1" wp plugin install /var/www/html/popups-test.zip --force --activate 2>&1)"
+        compose exec -T "$1" rm -f popups-test.zip
     else
         compose cp "$2" "$1:/var/www/html/tmp/plugin.zip" >/dev/null 2>&1
         compose exec -T "$1" chown -R www-data: tmp
         said="$(compose exec -T -u www-data "$1" php cli/joomla.php extension:install --path=tmp/plugin.zip -n 2>&1)"
     fi
 }
+runs() { # <site>: the versions under test, for the record of a run
+    if [[ "$1" == wordpress* ]]; then
+        echo "$1: WordPress $(wp_on "$1" core version), YOOtheme Pro $(wp_on "$1" theme get yootheme --field=version), PHP $(compose exec -T "$1" php -r 'echo PHP_VERSION;')"
+    else
+        # shellcheck disable=SC2016 # PHP code
+        compose exec -T "$1" php -r 'define("_JEXEC", 1); require "libraries/src/Version.php";
+            echo $argv[1], ": Joomla ", (new Joomla\CMS\Version())->getShortVersion(), ", YOOtheme Pro ", simplexml_load_file("templates/yootheme/templateDetails.xml")->version, ", PHP ", PHP_VERSION, "\n";' "$1"
+    fi
+}
 
 fixtures() { # <site>: writes the test pages, prints {scenario: path} for Joomla
-    if [[ "$1" == wordpress ]]; then
-        wp rewrite structure '/%postname%/' >/dev/null
-        compose cp "$here/fixtures.php" wordpress:/var/www/html/popups-fixtures.php >/dev/null 2>&1
-        wp eval-file /var/www/html/popups-fixtures.php
-        compose exec -T wordpress rm -f popups-fixtures.php
+    if [[ "$1" == wordpress* ]]; then
+        wp_on "$1" rewrite structure '/%postname%/' >/dev/null
+        compose cp "$here/fixtures.php" "$1:/var/www/html/popups-fixtures.php" >/dev/null 2>&1
+        wp_on "$1" eval-file /var/www/html/popups-fixtures.php
+        compose exec -T "$1" rm -f popups-fixtures.php
     else
         compose cp "$here/joomla-fixtures.php" "$1:/tmp/popups-joomla-fixtures.php" >/dev/null 2>&1
         compose exec -T -u www-data "$1" php /tmp/popups-joomla-fixtures.php reset
@@ -59,13 +71,27 @@ log_since() { # <site> <that line>: what the web server and PHP logged after it.
         if text="$(docker logs --since "${from%%-*}" "$lab-$1-1" 2>&1 | awk -v from="$2" -v to="$end" \
             'index($0, to) { end = 1 } start && !end { print } index($0, from) { start = 1 } END { exit !(start && end) }')"; then
             echo "$text"
-            [[ "$1" != wordpress ]] || docker exec "$lab-wordpress-1" sh -c 'cat wp-content/debug.log 2>/dev/null || true' # a file of its own: empty it first
+            [[ "$1" != wordpress* ]] || docker exec "$lab-$1-1" sh -c 'cat wp-content/debug.log 2>/dev/null || true' # a file of its own: empty it first
             return
         fi
         sleep 0.05
     done
     echo "FAIL $1: the log does not show the lines written into it" >&2
     return 1
+}
+silent() { # <site> <when> <a line of log_mark> [kinds]: since then PHP reported nothing about this plugin (its files, its name).
+    # Counted: every kind, or only those named. What PHP says about other code is printed as a note. Only the sites on the
+    # newest PHP report everything; the others keep their images' list, without notices and deprecations.
+    local said ours kinds="${4:-Deprecated|Notice|Warning|Fatal error|Parse error|Recoverable fatal error}"
+    said="$(log_since "$1" "$3" | { grep -oE 'PHP (Deprecated|Notice|Warning|Fatal error|Parse error|Recoverable fatal error):.*' || true; } | sed -E 's/, referer: .*//' | sort | uniq -c | sort -rn)"
+    ours="$({ grep -i popups || true; } <<<"$said" | { grep -E "PHP ($kinds):" || true; })"
+    { grep -vi popups || true; } <<<"$said" | sed -E "/^\$/d; s/^ *([0-9]+) /note $1 $2, PHP about other code, \\1 times: /"
+    check "$1 $2: PHP reports nothing about the plugin" [ -z "$ours" ]
+    [[ -z "$ours" ]] || sed -E 's/^ *([0-9]+) /    \1 times: /' <<<"$ours"
+}
+yootheme() { # <joomla site> <on|off>: YOOtheme's own plugin. Off, Joomla prints an article's text as it is stored.
+    sql "$1" "UPDATE #__extensions SET enabled = $([[ $2 == on ]] && echo 1 || echo 0) WHERE element = 'yootheme' AND folder = 'system'"
+    compose exec -T "$1" rm -rf cache/com_plugins cache/_system administrator/cache/com_plugins administrator/cache/_system
 }
 look_at_files() { # <site> <always|usual>: PHP looks at changed files every 2 s; a script that changes them all the time lets it look at every request.
     # Everything else runs with that default, as real sites do: it counts in the load test and in an update.

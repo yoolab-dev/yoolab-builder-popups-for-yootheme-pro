@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 # Every suite on the lab's sites, from freshly built zips: installs the plugin and its test pages, then uses them in a browser
-# (run.sh popups, run.sh picker). What needs no browser runs in Chrome's run only: the text of restricted popups (stored-text.sh)
-# and the plugin's own faults (faults.sh). Start the lab first: tests/e2e/lab/setup.sh
+# (run.sh popups, run.sh picker). What needs no browser runs in Chrome's run only: the text of restricted popups (stored-text.sh;
+# on Joomla once more with YOOtheme's own plugin off, when Joomla prints an article as it is stored) and the plugin's own faults
+# (faults.sh). PHP must report nothing about the plugin meanwhile; on the two sites with the newest PHP that includes
+# deprecations and notices. Start the lab first: tests/e2e/lab/setup.sh
 #
-# Usage: [BROWSER=chrome|firefox|webkit] tests/e2e/sites.sh [wordpress|joomla|joomla54|all]   (all: at the same time)
+# Usage: [BROWSER=chrome|firefox|webkit] tests/e2e/sites.sh [all|"<site> <site>..."]   (several sites: at the same time)
+#   Sites: wordpress joomla joomla54 wordpress-php86 joomla-php85 (all: these five)
 # PLAYWRIGHT_CLI must drive that browser; for Firefox and WebKit "gate.sh record" sets it.
 # VERSION=0.11.0 tests the zips of that version already in dist/ instead of building 0.0.0-dev.
 set -euo pipefail
 # shellcheck source=tests/e2e/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 sites="${1:-all}"
-[[ "$sites" != all ]] || sites="wordpress joomla joomla54"
+[[ "$sites" != all ]] || sites="wordpress joomla joomla54 wordpress-php86 joomla-php85"
 browser="${BROWSER:-chrome}"
 if [[ "$browser" != chrome && -z "${PLAYWRIGHT_CLI:-}" ]]; then
     echo "sites: BROWSER=$browser needs PLAYWRIGHT_CLI, or this would test Chrome again" >&2
@@ -24,10 +27,13 @@ if [[ "$sites" == *" "* ]]; then
     exit
 fi
 site="$sites"
-kind="$([[ $site == wordpress ]] && echo wordpress || echo joomla)"
+kind="$([[ $site == wordpress* ]] && echo wordpress || echo joomla)"
 work="$(mktemp -d)"
-trap 'rm -rf "${work:?}"' EXIT
+stored= # set while YOOtheme's plugin is off
+trap '[[ -z "$stored" ]] || yootheme "$site" on; rm -rf "${work:?}"' EXIT
 
+runs "$site"
+since="$(log_mark "$site")"
 install_zip "$site" "$root/dist/$slug-$kind-$VERSION.zip"
 sleep 3 # OPcache looks at files again every 2 s
 export POPUPS_E2E_BASE="${base[$site]}" POPUPS_E2E_LOGIN=admin:yootheme-local-123
@@ -36,8 +42,10 @@ for try in 1 2 3; do
     if [[ "$kind" == joomla ]]; then
         style="$(sql "$site" "SELECT id FROM #__template_styles WHERE template = 'yootheme' AND home = '1'")"
         export POPUPS_E2E_URLS="$work/pages.json" POPUPS_E2E_CUSTOMIZER="/administrator/index.php?option=com_ajax&templateStyle=$style&p=customizer&format=html"
-        # Full text in the feeds, two of the test pages among it: stored-text.sh reads them.
-        sql "$site" "UPDATE #__extensions SET params = JSON_SET(params, '\$.feed_summary', '1') WHERE element = 'com_content' AND type = 'component';
+        # Full text in the feeds, two of the test pages among it: stored-text.sh reads them. YOOtheme's plugin on: a run that was
+        # killed may have left it off.
+        sql "$site" "UPDATE #__extensions SET enabled = 1 WHERE element = 'yootheme' AND folder = 'system';
+            UPDATE #__extensions SET params = JSON_SET(params, '\$.feed_summary', '1') WHERE element = 'com_content' AND type = 'component';
             INSERT IGNORE INTO #__content_frontpage (content_id, ordering) SELECT id, id FROM #__content WHERE alias IN ('popups-e2e-audience', 'popups-e2e-click');
             UPDATE #__content SET featured = 1 WHERE alias IN ('popups-e2e-audience', 'popups-e2e-click')"
         # One request before the parts of the popups suite, which start together: after a cache clean (a new lab) Joomla 6 writes its
@@ -61,9 +69,19 @@ for suite in popups picker; do
     echo "== $browser $site $suite"
     cat "$work/$suite.txt"
 done
+silent "$site" "in the browser" "$since"
 if [[ "$browser" == chrome ]]; then
     echo "== $site stored text"
     "$here/stored-text.sh" "$kind" "${base[$site]}" || failed=1
+    if [[ "$kind" == joomla ]]; then
+        # Joomla hands an article's text to the plugin only where it prints that text itself. With YOOtheme's plugin on, YOOtheme
+        # draws the page from the database and nothing reaches that handler: no other check here would miss it.
+        stored=1
+        yootheme "$site" off
+        "$here/stored-text.sh" joomla "${base[$site]}" as-stored || failed=1
+        yootheme "$site" on
+        stored=
+    fi
     "$here/faults.sh" "$site" || failed=1
 fi
 exit "$failed"

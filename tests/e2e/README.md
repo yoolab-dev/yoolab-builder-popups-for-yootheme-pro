@@ -28,17 +28,23 @@ tests/e2e/run.sh
 
 ## Lab, faults and updates
 
-`tests/e2e/lab/setup.sh` starts WordPress (:8880), Joomla 6 (:8881) and Joomla 5.4 (:8882) on PHP 8.4 with YOOtheme Pro.
+`tests/e2e/lab/setup.sh` starts five sites with YOOtheme Pro: WordPress (:8880), Joomla 6 (:8881) and Joomla 5.4 (:8882) on
+PHP 8.4, and on the newest PHP of the official images WordPress (:8883, PHP 8.6) and Joomla 6 (:8884, PHP 8.5). The last two
+report everything PHP has to say (`E_ALL`), deprecations and notices included; the others keep their images' shorter list, as
+real sites do.
 
-- `sites.sh [wordpress|joomla|joomla54|all]` builds the zips and runs all suites of the lab, the sites at the same time:
-  `run.sh popups` and `run.sh picker` in the browser named by `BROWSER`; `stored-text.sh` and `faults.sh` need none, so they
-  run in Chrome's run only. A run in which Chrome lost a file of the site to a change in this machine's network
-  (`net::ERR_NETWORK_CHANGED`: a Docker container started or stopped) is void: `sites.sh` says so and runs both browser suites
-  again. No other failure is repeated.
-- `faults.sh [wordpress|joomla|joomla54|all]` makes methods throw, then removes each PHP file and cuts it in half. The page
-  must answer with its own content and without the text of popups for other visitors.
-- `upgrade.sh`, same arguments: the published 0.10.3, the zip in `dist/` over it, then a made-up later version through each
-  CMS's own updater, which must refuse a zip that does not match its checksum.
+- `sites.sh [all|"<site> <site>..."]` builds the zips and runs all suites of the lab, the sites at the same time
+  (`wordpress joomla joomla54 wordpress-php86 joomla-php85`): `run.sh popups` and `run.sh picker` in the browser named by
+  `BROWSER`; `stored-text.sh` and `faults.sh` need none, so they run in Chrome's run only. A run in which Chrome lost a file of
+  the site to a change in this machine's network (`net::ERR_NETWORK_CHANGED`: a Docker container started or stopped) is void:
+  `sites.sh` says so and runs both browser suites again. No other failure is repeated. The run fails when PHP reports anything
+  about the plugin (its files, its name); what PHP says about other code is printed as a note.
+- `faults.sh`, same arguments, makes methods throw, then removes each PHP file and cuts it in half. The page must answer with
+  its own content and without the text of popups for other visitors. PHP must report no deprecation about the plugin
+  meanwhile: a damaged file explains a warning, never a deprecation.
+- `upgrade.sh [wordpress|joomla|joomla54|all]`: the published 0.11.0, on Joomla the zip in `dist/` refused while the site says
+  it runs one patch below the minimum of its line (6.2.1, 5.4.11), then that zip over the release, then a made-up later
+  version through each CMS's own updater, which must refuse a zip that does not match its checksum.
 - `article-list.sh [joomla|joomla54|all]`: the "Site-wide popups" article is on Joomla's list of articles, on a site that
   comes from 0.10.3 (where it is missing) and on a new one, and in the trash after the plugin is removed.
 
@@ -70,6 +76,11 @@ the conversion was saved; no notification mail reached `/tmp/joomla-mail.eml` th
 visitor (REST API, feeds, the page) and fails when the text of a restricted popup is in the answer. Plain
 requests, no browser. Version 0.10.1 fails, 0.10.2 passes (2026-12-28: WordPress 7.2, Joomla 6.2.2 and
 5.4.12, YOOtheme 5.0.60, also with YOOtheme off).
+
+On Joomla `sites.sh` runs it a second time as `stored-text.sh joomla <base url> as-stored`, with YOOtheme's system plugin
+switched off for that moment: Joomla then prints an article's text as it is stored and hands it to the plugin's content
+handler (`onContentPrepare`). With YOOtheme on, YOOtheme draws the page from the database and no request of any suite
+reaches that handler: until 2026-12-31 a handler that returned the text as it got it passed every check.
 
 ## Rule pick lists in the customizer (WordPress and Joomla)
 

@@ -4,15 +4,18 @@
 #   WordPress: REST API, the page's own full-text feed and the page itself.
 #   Joomla: the article itself, the category and featured feeds. The feeds need "Include in Feed: Full
 #   Text" (com_content options, Integration) and featured fixtures; otherwise they are reported as SKIP.
-# Run it again with YOOtheme off (another WordPress theme; on Joomla its system plugin disabled): the CMS
-# then prints the stored text itself.
+#   Joomla, as-stored: YOOtheme's system plugin is off on that site (sites.sh switches it), so Joomla prints
+#   the article's text as it is stored and hands it to the plugin's content handler. With YOOtheme on,
+#   nothing above reaches that handler.
+# WordPress has one filter for all three places; with another theme active the page prints the stored text too.
 #
-# Usage: tests/e2e/stored-text.sh <wordpress|joomla> <base url>
+# Usage: tests/e2e/stored-text.sh <wordpress|joomla> <base url> [as-stored]
 set -euo pipefail
 
-cms="${1:?usage: stored-text.sh <wordpress|joomla> <base url>}"
-base="${2:?usage: stored-text.sh <wordpress|joomla> <base url>}"
+cms="${1:?usage: stored-text.sh <wordpress|joomla> <base url> [as-stored]}"
+base="${2:?usage: stored-text.sh <wordpress|joomla> <base url> [as-stored]}"
 base="${base%/}"
+mode="${3:-}"
 failed=0
 # Popups of the "audience" fixture that are not for everyone. The page itself shows the guests' one.
 secret='E2E-(GUESTS|MEMBERS|ADMINS|CUSTOMERS)'
@@ -44,13 +47,20 @@ keeps() { # <name> <text>: a layout with popups for everyone only is not touched
     fi
 }
 
-case "$cms" in
+case "$cms${mode:+-$mode}" in
     wordpress)
         clean "REST API" "$(get "$base/?rest_route=/wp/v2/pages&slug=popups-e2e-audience")" 'Popups e2e Audience'
         keeps "REST API" "$(get "$base/?rest_route=/wp/v2/pages&slug=popups-e2e-click")"
         clean "full-text feed" "$(get "$base/?pagename=popups-e2e-audience&feed=rss2&withoutcomments=1")" '<content:encoded>'
         keeps "full-text feed" "$(get "$base/?pagename=popups-e2e-click&feed=rss2&withoutcomments=1")"
         secret_of="$members" clean "page" "$(get "$base/?pagename=popups-e2e-audience")" 'Popups e2e'
+        ;;
+    joomla-as-stored)
+        # Cassiopeia: YOOtheme's template draws no page without YOOtheme's plugin. The first check proves that this
+        # page prints the stored text at all: the layout of a page whose popups are for everyone is in it.
+        page="$base/index.php/component/content/article/popups-e2e"
+        keeps "article as stored" "$(get "$page-click?catid=2&template=cassiopeia")"
+        clean "article as stored" "$(get "$page-audience?catid=2&template=cassiopeia")" 'Popups e2e'
         ;;
     joomla)
         page="$base/index.php/component/content/article/popups-e2e-audience?catid=2"
@@ -75,7 +85,7 @@ case "$cms" in
             fi
         done
         ;;
-    *) echo "stored-text: unknown CMS '$cms'" >&2; exit 2 ;;
+    *) echo "stored-text: unknown CMS '$cms' or mode '$mode'" >&2; exit 2 ;;
 esac
 
 exit "$failed"
