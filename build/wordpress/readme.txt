@@ -72,6 +72,11 @@ Delete the older copy only while the new one is active. Otherwise the Site-wide 
 
 == Changelog ==
 
+= 0.11.1 =
+* Changed: WordPress 7.2 or newer is required.
+* Fixed: a popup hidden from certain pages could show there when the plugin could not find out which page is shown, after a database error for example. Such a page now counts like one the visitor may not see.
+* Fixed: in Firefox and Safari, a visitor who went on to the next page while their country was being looked up counted as "country unknown" for the rest of the visit. The next page now asks again.
+
 = 0.11.0 =
 * Changed: PHP 8.4 or newer is required.
 * Changed: a popup whose rules cannot be checked after a fault, also one in the site's own code, is not shown.
