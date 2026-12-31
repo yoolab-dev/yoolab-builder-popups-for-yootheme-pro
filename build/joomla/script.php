@@ -12,8 +12,8 @@ use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 
 /**
- * Installer script. On first install, enables the plugin (Joomla installs plugins disabled, and
- * nothing would tell the user). Updates keep whatever the site chose; coming from 0.10.3 or older they put the "Site-wide
+ * Installer script. Refuses a site whose PHP or Joomla is older than the plugin needs, and says what the site runs. On
+ * first install, enables the plugin (Joomla installs plugins disabled, and nothing would tell the user). Updates keep whatever the site chose; coming from 0.10.3 or older they put the "Site-wide
  * popups" article on Joomla's list of articles, where it was missing. On uninstall, moves that article to the trash
  * (recoverable: it holds popups someone designed): the one whose id the plugin saved in its params
  * (`site_article`), never every article that happens to use the alias. Popup elements placed in
@@ -24,20 +24,45 @@ class PlgSystemPopupsInstallerScript
     private const PARAM = 'site_article';
     private const TRASHED = -2;
 
+    /**
+     * The latest patch of every line that Joomla still maintains, on the day of the release: each site is held to the
+     * minimum of its own line. The update file names the same lines (bin/build.sh, <targetplatform>).
+     */
+    public const JOOMLA = [5 => '5.4.12', 6 => '6.2.2'];
+
     public function preflight(string $type, InstallerAdapter $adapter): bool
     {
-        // Joomla ignores a minimum PHP in the install manifest; this is the only guard. The plugin's
-        // code targets PHP 8.4 and would break every request on older PHP with a parse error.
-        if ($type === 'uninstall' || PHP_VERSION_ID >= 80400) {
+        // Joomla ignores minimum versions in the install manifest; this is the only guard for a zip installed by hand. The
+        // plugin's code targets PHP 8.4 and would break every request on older PHP with a parse error.
+        $old = match (true) {
+            $type === 'uninstall' => null,
+            PHP_VERSION_ID < 80400 => 'PHP 8.4 or newer (this site runs ' . PHP_VERSION . ')',
+            default => $this->lacks(JVERSION),
+        };
+        if ($old === null) {
             return true;
         }
 
         Factory::getApplication()->enqueueMessage(
-            htmlspecialchars('Yoolab Builder Popups for YOOtheme Pro needs PHP 8.4 or newer (this site runs ' . PHP_VERSION . '). Nothing was installed.', ENT_QUOTES, 'UTF-8'),
+            htmlspecialchars('Yoolab Builder Popups for YOOtheme Pro needs ' . $old . '. Nothing was installed.', ENT_QUOTES, 'UTF-8'),
             'error',
         );
 
         return false;
+    }
+
+    /**
+     * What a site on this Joomla lacks, or null. A line older than the listed ones needs the oldest of them. A newer line
+     * (7) is let in: this is a minimum, the update file is what limits the lines, and a refusal here would lock the plugin
+     * out on the day that line comes out.
+     */
+    public function lacks(string $joomla): ?string
+    {
+        $line = (int) $joomla;
+        $oldest = min(array_keys(self::JOOMLA));
+        $minimum = self::JOOMLA[$line] ?? ($line < $oldest ? self::JOOMLA[$oldest] : null);
+
+        return $minimum !== null && version_compare($joomla, $minimum, '<') ? 'Joomla ' . $minimum . ' or newer (this site runs ' . $joomla . ')' : null;
     }
 
     public function postflight(string $type, InstallerAdapter $adapter): bool

@@ -3,16 +3,21 @@
 declare(strict_types=1);
 
 /**
- * The few Joomla types the unit tests name, answering from $GLOBALS['joomla_test']. The application is always null: the
- * core then knows nothing about the page or the visitor, as on a site without Joomla.
+ * The few Joomla types the unit tests name, answering from $GLOBALS['joomla_test']. Without an application there (the
+ * usual case) the core knows nothing about the page or the visitor, as on a site without Joomla.
  */
+
+namespace {
+    defined('_JEXEC') || define('_JEXEC', 1);
+    defined('JVERSION') || define('JVERSION', '4.4.14'); // a site the installer script refuses
+}
 
 namespace Joomla\CMS {
     abstract class Factory
     {
         public static function getApplication(): ?object
         {
-            return null;
+            return $GLOBALS['joomla_test']['application'] ?? null;
         }
 
         public static function getContainer(): object
@@ -54,4 +59,8 @@ namespace Joomla\Database {
     {
         abstract public function createQuery(): QueryInterface;
     }
+}
+
+namespace Joomla\CMS\Installer {
+    class InstallerAdapter {}
 }

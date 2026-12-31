@@ -22,15 +22,16 @@ has() { [[ "$1" == *"$2"* ]]; }
 lacks() { [[ "$1" != *"$2"* ]]; }
 finish() { echo "$1: $passed passed, $([[ $failed == 0 ]] && echo "none failed" || echo "with failures")"; exit "$failed"; }
 
-install_zip() { # <site> <zip on this machine>, through the CMS's own installer
+install_zip() { # <site> <zip on this machine>, through the CMS's own installer; $said is what the installer answered
+    said=
     if [[ "$1" == wordpress ]]; then
         compose cp "$2" wordpress:/var/www/html/popups-test.zip >/dev/null 2>&1
-        wp plugin install /var/www/html/popups-test.zip --force --activate >/dev/null
+        said="$(docker exec -i "$lab-wp-cli-1" wp plugin install /var/www/html/popups-test.zip --force --activate 2>&1)"
         compose exec -T wordpress rm -f popups-test.zip
     else
         compose cp "$2" "$1:/var/www/html/tmp/plugin.zip" >/dev/null 2>&1
         compose exec -T "$1" chown -R www-data: tmp
-        compose exec -T -u www-data "$1" php cli/joomla.php extension:install --path=tmp/plugin.zip -n >/dev/null
+        said="$(compose exec -T -u www-data "$1" php cli/joomla.php extension:install --path=tmp/plugin.zip -n 2>&1)"
     fi
 }
 
