@@ -3,6 +3,8 @@
 Popups whose content is a **YOOtheme Pro builder layout**, shown in a native `<dialog>` with
 triggers, frequency caps and accessible defaults. Open source (MIT).
 
+**Website:** [yoolab.dev/plugins/builder-popups](https://yoolab.dev/plugins/builder-popups/) · **Guide:** [yoolab.dev/docs/builder-popups](https://yoolab.dev/docs/builder-popups/)
+
 - **Status:** 0.11.0 ([changelog](CHANGELOG.md)). WordPress 6.7+ and Joomla 5/6, YOOtheme Pro 5.0.60+, PHP 8.4+.
 - **Licence:** MIT; the Joomla package is distributed under GPL-2.0-or-later (required by the Joomla Extensions Directory). YOOtheme Pro is not included; see `NOTICE`.
 - **Feasibility spike:** [`spike/README.md`](spike/README.md)
