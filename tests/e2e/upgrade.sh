@@ -53,8 +53,9 @@ older() { # <joomla site> <1|0>: Joomla says it runs the version below the plugi
         compose exec -T "$1" sh -c '[ ! -f /tmp/popups-version ] || { cp -p /tmp/popups-version libraries/src/Version.php && rm /tmp/popups-version; }'
     fi
 }
-layouts() { # <site>: a fingerprint of every saved page
-    if [[ "$1" == wordpress ]]; then sql "$1" "SELECT COUNT(*), SUM(CRC32(post_content)) FROM #__posts WHERE post_status != 'auto-draft'"; else sql "$1" "SELECT COUNT(*), SUM(CRC32(\`fulltext\`)), SUM(CRC32(introtext)) FROM #__content"; fi
+layouts() { # <site>: how many saved pages, and a fingerprint of them
+    # shellcheck disable=SC2016 # PHP's variables
+    if [[ "$1" == wordpress ]]; then wp eval 'global $wpdb; echo implode(" ", (array) $wpdb->get_row("SELECT COUNT(*), SUM(CRC32(post_content)) FROM {$wpdb->posts} WHERE post_status != \"auto-draft\"", ARRAY_N));'; else sql "$1" "SELECT COUNT(*), SUM(CRC32(\`fulltext\`)), SUM(CRC32(introtext)) FROM #__content"; fi
 }
 # shellcheck disable=SC2329 # called through check
 works() { # <site>: a visitor gets the popup of the page and the site-wide one, not those for other visitors
@@ -102,6 +103,7 @@ for site in $sites; do
     sleep 3
     check "$site $from: popups shown" works "$site"
     before="$(layouts "$site") $(settings "$site")"
+    check "$site $from: saved pages to compare later ($(cut -d' ' -f1 <<<"${before%%$'\n'*}" | cut -f1))" grep -qE '^[1-9][0-9]*[[:space:]]+[0-9]' <<<"$before"
 
     if [[ "$site" != wordpress ]]; then
         # Refused on one patch below the minimum, accepted right after on the site's real version: same zip, same installer.
