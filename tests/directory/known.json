@@ -1,0 +1,40 @@
+{
+    "plugin-check": {
+        "WordPress.PHP.DevelopmentFunctions.error_log_error_log": {
+            "why": "Not debug code: one structured line for the site owner when a part of the plugin fails. It names the place and the error, never request data.",
+            "files": {
+                "modules/popups/src/Guard.php": 1
+            }
+        },
+        "WordPress.Security.EscapeOutput.ExceptionNotEscaped": {
+            "why": "The message of an exception, not output. It carries only names written in our own code (a class, a file, a database column), never a value from a request.",
+            "files": {
+                "modules/popups/src/Installation.php": 2,
+                "modules/popups/src/JoomlaDb.php": 2
+            }
+        }
+    },
+    "jed-checker": {
+        "Framework: error_log and var_dump": {
+            "why": "Not debug code: one structured line for the site owner when a part of the plugin fails. PHP's log is the one that works after any fault, also when Joomla's own log is off. No var_dump anywhere.",
+            "files": {
+                "popups/modules/popups/src/Guard.php": 1,
+                "popups/modules/popups/src/Page.php": 1,
+                "popups/popups.php": 1,
+                "popups/script.php": 1
+            }
+        },
+        "INFO_XML": {
+            "why": "The listing name is long because it carries our brand and \"for YOOtheme Pro\", which says that it is an add-on and not YOOtheme's own. Advice, not a rule of the directory.",
+            "files": {
+                "popups/popups.xml": 1
+            }
+        },
+        "Jamss: #17": {
+            "why": "Taken for hidden code: rawurldecode() twice in the file, once on the path of the address and once on each page rule, to compare the two. Nothing is executed.",
+            "files": {
+                "popups/modules/popups/src/UrlRules.php": 1
+            }
+        }
+    }
+}
