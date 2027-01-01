@@ -49,6 +49,18 @@ it('installs nothing on a site it refuses, and tells the administrator why', fun
     ]);
 })->with(['install', 'update', 'discover_install']);
 
+it('says so in the administrator\'s language', function (string $tag, string $message) {
+    $GLOBALS['joomla_test']['texts'] = parse_ini_file(dirname(__DIR__, 2) . "/build/joomla/language/{$tag}/plg_system_popups.sys.ini", false, INI_SCANNER_RAW);
+
+    expect($this->script->preflight('install', new InstallerAdapter()))->toBeFalse();
+    expect($GLOBALS['joomla_test']['application']->messages)->toBe([[$message, 'error']]);
+})->with([
+    ['en-GB', 'Yoolab Builder Popups for YOOtheme Pro needs Joomla 5.4.12 or newer (this site runs 4.4.14). Nothing was installed.'],
+    ['pt-BR', 'O Yoolab Builder Popups for YOOtheme Pro requer Joomla 5.4.12 ou mais recente (este site usa 4.4.14). Nada foi instalado.'],
+    ['es-ES', 'Yoolab Builder Popups for YOOtheme Pro requiere Joomla 5.4.12 o posterior (este sitio usa 4.4.14). No se ha instalado nada.'],
+    ['de-DE', 'Yoolab Builder Popups for YOOtheme Pro benötigt Joomla 5.4.12 oder neuer (auf dieser Website läuft 4.4.14). Es wurde nichts installiert.'],
+]);
+
 it('never stands in the way of an uninstall', function () {
     expect($this->script->lacks(JVERSION))->not->toBeNull(); // this site would be refused
     expect($this->script->preflight('uninstall', new InstallerAdapter()))->toBeTrue();

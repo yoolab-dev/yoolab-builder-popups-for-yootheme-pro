@@ -425,7 +425,7 @@ async (page) => {
       await appears('Show for traffic sources');
       check('panel: empty advanced rules hide until "Show advanced targeting"', before === 0 && (await shown('Show for traffic sources')) === 1, `before ${before}`);
       // 0.6: weekly schedule; the day checkboxes show only with "Choose days" (never saved).
-      check('panel: "Days of the week" and "Hours" in Rules', (await shown('Days of the week')) === 1 && (await shown('Hours')) === 1);
+      check('panel: "Days of the week" and "Hours of the day" in Rules', (await shown('Days of the week')) === 1 && (await shown('Hours of the day')) === 1);
       const mondayBefore = await page.getByText('Monday', { exact: true }).locator('visible=true').count();
       const daysSelect = page.locator('select:visible').filter({ has: page.locator('option', { hasText: 'Choose days' }) }).first();
       await daysSelect.selectOption({ label: 'Choose days' });

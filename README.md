@@ -262,7 +262,11 @@ format, named by locale, in:
 - WordPress: `wp-content/languages/popups/<locale>.json` (e.g. `it_IT.json`)
 - Joomla: `media/popups/languages/<locale>.json`
 
-It is read after the plugin's own file and its texts win. Keys are the English texts, as in
+Another region of a language the plugin has uses that file: Portugal reads the Brazilian texts, Austria the German ones.
+The few texts WordPress shows without YOOtheme Pro (notices, the plugin's description) are in
+`build/wordpress/languages/`, the ones of Joomla's installer and plugin options in `build/joomla/language/`.
+
+Your file is read after the plugin's own one and its texts win. Keys are the English texts, as in
 `modules/popups/languages/pt_BR.json`. A key that YOOtheme also uses (e.g. `Settings`) changes
 YOOtheme's own label too: only translate the plugin's texts.
 

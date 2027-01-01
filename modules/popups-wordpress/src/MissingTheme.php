@@ -7,7 +7,7 @@ namespace YoolabPopups\WordPress;
 /**
  * Admin notice while YOOtheme Pro is not the active theme: the plugin has nothing to extend, and
  * doing nothing in silence looks like a fault. On the Plugins and Themes screens only, where it can be
- * acted on. In English unless WordPress.org has a translation: the plugin's own ones need YOOtheme Pro.
+ * acted on. Translated by WordPress (languages/*.mo): the JSON files are read with YOOtheme Pro's help (I18n).
  */
 final class MissingTheme
 {

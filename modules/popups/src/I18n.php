@@ -54,19 +54,21 @@ final class I18n
     }
 
     /**
-     * Every file for a locale, bundled first, then the overrides in the order they were added.
-     * When the plugin ships none for the locale, the list starts with an override.
+     * Every file for a locale, bundled first, then the overrides in the order they were added. The bundled
+     * one may be of another region of the same language (pt_PT reads pt_BR, de_AT reads de_DE); an override
+     * is always for the exact locale. When the plugin ships none for the language, the list starts with an override.
      *
      * @return list<string>
      */
     public static function files(string $locale): array
     {
-        if (preg_match('/^[a-z]{2,3}(_[A-Za-z0-9]+)*$/', $locale) !== 1) {
+        if (preg_match('/^([a-z]{2,3})(?:_[A-Za-z0-9]+)*$/D', $locale, $match) !== 1) {
             return [];
         }
 
-        $files = [];
-        foreach ([self::directory(), ...self::$overrides] as $directory) {
+        $exact = self::directory() . "/{$locale}.json";
+        $files = is_file($exact) ? [$exact] : \array_slice(glob(self::directory() . "/{$match[1]}_*.json") ?: [], 0, 1);
+        foreach (self::$overrides as $directory) {
             $file = "{$directory}/{$locale}.json";
             if (is_file($file)) {
                 $files[] = $file;
@@ -76,18 +78,31 @@ final class I18n
         return $files;
     }
 
+    /**
+     * The texts in one file; none when it is damaged.
+     *
+     * @return array<string, string>
+     */
+    public static function read(string $file): array
+    {
+        $data = json_decode((string) file_get_contents($file), true);
+        $strings = [];
+        foreach (\is_array($data) ? $data : [] as $key => $text) {
+            if (\is_string($text)) {
+                $strings[(string) $key] = $text;
+            }
+        }
+
+        return $strings;
+    }
+
     /** @return array<string, string> */
     public static function strings(string $locale): array
     {
         if (!isset(self::$strings[$locale])) {
             $strings = [];
             foreach (self::files($locale) as $file) {
-                $data = json_decode((string) file_get_contents($file), true);
-                foreach (\is_array($data) ? $data : [] as $key => $text) {
-                    if (\is_string($text)) {
-                        $strings[(string) $key] = $text;
-                    }
-                }
+                $strings = array_replace($strings, self::read($file));
             }
             self::$strings[$locale] = $strings;
         }

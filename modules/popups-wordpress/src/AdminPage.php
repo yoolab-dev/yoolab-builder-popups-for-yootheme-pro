@@ -127,7 +127,7 @@ final class AdminPage
             echo '<p>' . esc_html(I18n::t('Page: %title% (ID %id%, %status%).', [
                 '%title%' => $post->post_title,
                 '%id%' => $post->ID,
-                '%status%' => $post->post_status,
+                '%status%' => I18n::t($post->post_status),
             ])) . '</p>';
         }
 

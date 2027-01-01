@@ -20,7 +20,10 @@ final class CustomizerTranslations
         Guard::run('customizer', function (): void {
             // Bundled file first, then the site's overrides: later files win (Translator::addResource merges).
             foreach (I18n::files($this->translator->getLocale()) as $file) {
-                $this->translator->addResource($file);
+                // YOOtheme reads the file again and would take the whole customizer down with a damaged one.
+                if (I18n::read($file) !== []) {
+                    $this->translator->addResource($file);
+                }
             }
         });
     }
