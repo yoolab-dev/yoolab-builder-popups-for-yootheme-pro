@@ -2,6 +2,28 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **The last texts that were still in English now appear in Brazilian Portuguese, Spanish and German.** On WordPress: the
+  plugin's description and its notices (YOOtheme Pro is not the active theme, an older copy is still active, the plugin could
+  not start). On Joomla: the installer's messages. On both: "Every day" in the popup's days of the week, and on WordPress the
+  state of the page under Appearance → Site-wide popups. French has the same, except the WordPress description and notices.
+- **Other regions of a language use the texts the plugin has**: a site in European Portuguese, in the Spanish of Mexico or in
+  the German of Austria was in English until now.
+
+### Changed
+
+- The label *Hours* in the popup's rules is now *Hours of the day*, so it can be translated: YOOtheme's own word has no
+  Portuguese or Spanish.
+
+### Fixed
+
+- Portuguese, Spanish and German: some texts named a button or a tab differently from what the screen shows (the builder is
+  "construtor" in Portuguese), used the wrong gender (Spanish) or addressed you formally in one place (Spanish and German).
+- A damaged translation file of the site's own can no longer stop the customizer: it is left out.
+
 ## [0.11.1] - 2026-12-31
 
 ### Changed

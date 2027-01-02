@@ -59,7 +59,7 @@ function popupsSourceStrings(): array
     }
 
     // Option texts: `'Visible text' => 'value',` (keys starting with a capital letter).
-    preg_match_all("/^\\s*('[A-Z](?:[^'\\\\]|\\\\.)*') => '[a-z-]+',$/m", $element, $m);
+    preg_match_all("/^\\s*('[A-Z](?:[^'\\\\]|\\\\.)*') => '[a-z-]*',$/m", $element, $m);
     foreach ($m[1] as $literal) {
         $strings[] = popupsLiterals($literal)[0];
     }
@@ -88,8 +88,11 @@ function popupsSourceStrings(): array
     }
     $strings[] = (string) (new ReflectionClassConstant(YoolabPopups\WordPress\AdminPage::class, 'WELCOME'))->getValue();
 
+    // WordPress's own page states, shown by the admin page (`I18n::t($post->post_status)`).
+    $strings = [...$strings, 'publish', 'private', 'draft', 'pending', 'future'];
+
     // Shared with YOOtheme's own files, which already translate them.
-    $yootheme = ['Popup', 'Width', 'Default', 'Roles', 'Content', 'Settings', 'Advanced', 'Hours'];
+    $yootheme = ['Popup', 'Width', 'Default', 'Roles', 'Content', 'Settings', 'Advanced'];
 
     return array_values(array_diff(array_unique($strings), $yootheme));
 }
@@ -135,7 +138,8 @@ it('keeps placeholders and markup in every translation', function (string $local
     };
 
     foreach (I18n::strings($locale) as $english => $translated) {
-        expect($shape($translated))->toBe($shape($english), "{$locale}: {$english}");
+        expect($shape($translated))->toBe($shape($english), "{$locale}: {$english}")
+            ->and(trim($translated))->not->toBe('', "{$locale}: {$english}");
     }
 })->with(popupsLocales());
 
@@ -149,10 +153,29 @@ it('translates with parameters and falls back to English', function () {
         ->and(I18n::t('Not translated', [], 'pt_BR'))->toBe('Not translated');
 });
 
-it('rejects locale names that are not plain codes', function () {
-    expect(I18n::file('../pt_BR'))->toBeNull()
-        ->and(I18n::file('pt_BR'))->not->toBeNull();
-});
+it('picks the file of the locale, else another region of the language, else English', function (string $locale, ?string $expected) {
+    $file = I18n::file($locale);
+
+    expect($file === null ? null : basename($file))->toBe($expected);
+})->with([
+    ['pt_BR', 'pt_BR.json'],
+    ['pt_PT', 'pt_BR.json'],
+    ['pt_PT_ao90', 'pt_BR.json'],
+    ['es_MX', 'es_ES.json'],
+    ['es_419', 'es_ES.json'],
+    ['de_AT', 'de_DE.json'],
+    ['de_DE_formal', 'de_DE.json'],
+    ['de', 'de_DE.json'],
+    ['en_US', null],
+    ['nl_NL', null],
+    ['d', null],
+    ['DE', null],
+    ['../pt_BR', null],
+    ['pt_BR/../pt_BR', null],
+    ["pt_BR\n", null],
+    ['*', null],
+    ['', null],
+]);
 
 it('reads site overrides after the bundled file, and their strings win', function () {
     $dir = sys_get_temp_dir() . '/popups-i18n-' . bin2hex(random_bytes(4));

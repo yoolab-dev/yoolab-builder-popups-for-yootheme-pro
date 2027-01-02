@@ -146,6 +146,17 @@ namespace Joomla\Database {
     }
 }
 
+namespace Joomla\CMS\Language {
+    abstract class Text
+    {
+        /** Joomla gives the key back when no language file has it. */
+        public static function _(string $key): string
+        {
+            return $GLOBALS['joomla_test']['texts'][$key] ?? $key;
+        }
+    }
+}
+
 namespace Joomla\CMS\Installer {
     class InstallerAdapter {}
 }

@@ -554,7 +554,7 @@ return [
                     'title' => 'Rules',
                     'fields' => ['rules_help', ...($isJoomla ? ['menu_show', 'menu_hide'] : ['pages_show', 'pages_hide']), 'show_on', 'hide_on', 'languages_list', 'languages', 'audience', 'roles_list', 'roles', 'start', 'end', 'weekdays', 'weekday_mon', 'weekday_tue', 'weekday_wed', 'weekday_thu', 'weekday_fri', 'weekday_sat', 'weekday_sun',
                         [
-                            'label' => 'Hours',
+                            'label' => 'Hours of the day',
                             'description' => 'Optional. From and to, HH:MM in the site\'s time zone (e.g. 09:00 and 18:00). A start later than the end spans midnight (22:00 to 06:00). Links and buttons follow it too.',
                             'type' => 'grid',
                             'width' => '1-2',

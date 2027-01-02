@@ -1,0 +1,29 @@
+# The WordPress-only texts of Yoolab Builder Popups for YOOtheme Pro; the others are in modules/popups/languages/de_DE.json.
+# After a change: msgfmt -c -o <same name>.mo <this file>
+msgid ""
+msgstr ""
+"Project-Id-Version: Yoolab Builder Popups for YOOtheme Pro\n"
+"PO-Revision-Date: 2027-01-01 00:00+0000\n"
+"Last-Translator: Yoolab <hello@yoolab.dev>\n"
+"Language-Team: Yoolab <hello@yoolab.dev>\n"
+"Language: de_DE\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: yoolab-builder-popups-for-yootheme-pro.php
+msgid "Popups whose content is a YOOtheme Pro builder layout, shown in a native dialog with triggers and frequency caps."
+msgstr "Popups, deren Inhalt ein YOOtheme-Pro-Builder-Layout ist, angezeigt in einem nativen Dialog mit Auslösern und Häufigkeitsgrenzen."
+
+#: yoolab-builder-popups-for-yootheme-pro.php
+msgid "Yoolab Builder Popups could not start, so pages show no popups. The PHP error log has the reason; installing the plugin again usually repairs it."
+msgstr "Yoolab Builder Popups konnte nicht starten, daher zeigen die Seiten keine Popups an. Der Grund steht im PHP-Fehlerprotokoll; eine erneute Installation des Plugins behebt das Problem meistens."
+
+#: modules/popups-wordpress/src/MissingTheme.php
+msgid "Yoolab Builder Popups for YOOtheme Pro needs the YOOtheme Pro theme (5.0.60 or newer, sold separately by YOOtheme GmbH). It is not the active theme, so the plugin does nothing for now."
+msgstr "Yoolab Builder Popups for YOOtheme Pro benötigt das Theme YOOtheme Pro (5.0.60 oder neuer, separat von der YOOtheme GmbH verkauft). Es ist nicht das aktive Theme, daher tut das Plugin im Moment nichts."
+
+#: modules/popups-wordpress/src/OlderCopy.php
+msgid "Yoolab Builder Popups for YOOtheme Pro: an older copy of this plugin (folder \"popups\") is still active, so this copy waits. Keep this copy active, deactivate the older one, then delete it: your popups and settings are kept."
+msgstr "Yoolab Builder Popups for YOOtheme Pro: Eine ältere Kopie dieses Plugins (Ordner „popups“) ist noch aktiv, daher wartet diese Kopie. Lass diese Kopie aktiv, deaktiviere die ältere und lösche sie dann: Deine Popups und Einstellungen bleiben erhalten."

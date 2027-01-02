@@ -5,6 +5,7 @@ defined('_JEXEC') || exit();
 use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Installer\InstallerAdapter;
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\Table\Content;
 use Joomla\CMS\Workflow\Workflow;
 use Joomla\Database\DatabaseDriver;
@@ -36,7 +37,7 @@ class PlgSystemPopupsInstallerScript
         // plugin's code targets PHP 8.4 and would break every request on older PHP with a parse error.
         $old = match (true) {
             $type === 'uninstall' => null,
-            PHP_VERSION_ID < 80400 => 'PHP 8.4 or newer (this site runs ' . PHP_VERSION . ')',
+            PHP_VERSION_ID < 80400 => self::requirement('PHP', '8.4', PHP_VERSION),
             default => $this->lacks(JVERSION),
         };
         if ($old === null) {
@@ -44,7 +45,7 @@ class PlgSystemPopupsInstallerScript
         }
 
         Factory::getApplication()->enqueueMessage(
-            htmlspecialchars('Yoolab Builder Popups for YOOtheme Pro needs ' . $old . '. Nothing was installed.', ENT_QUOTES, 'UTF-8'),
+            htmlspecialchars(self::text('NEEDS', 'Yoolab Builder Popups for YOOtheme Pro needs %needed%. Nothing was installed.', ['%needed%' => $old]), ENT_QUOTES, 'UTF-8'),
             'error',
         );
 
@@ -62,7 +63,26 @@ class PlgSystemPopupsInstallerScript
         $oldest = min(array_keys(self::JOOMLA));
         $minimum = self::JOOMLA[$line] ?? ($line < $oldest ? self::JOOMLA[$oldest] : null);
 
-        return $minimum !== null && version_compare($joomla, $minimum, '<') ? 'Joomla ' . $minimum . ' or newer (this site runs ' . $joomla . ')' : null;
+        return $minimum !== null && version_compare($joomla, $minimum, '<') ? self::requirement('Joomla', $minimum, $joomla) : null;
+    }
+
+    private static function requirement(string $product, string $minimum, string $version): string
+    {
+        return self::text('REQUIREMENT', '%product% %minimum% or newer (this site runs %version%)', ['%product%' => $product, '%minimum%' => $minimum, '%version%' => $version]);
+    }
+
+    /**
+     * A message in the administrator's language, from the .sys.ini files: Joomla loads the ones in the package before it
+     * runs this script. English when they are missing, where Joomla would show the bare key.
+     *
+     * @param array<string, string> $values
+     */
+    private static function text(string $key, string $english, array $values): string
+    {
+        $key = 'PLG_SYSTEM_POPUPS_' . $key;
+        $text = Text::_($key);
+
+        return strtr($text === $key ? $english : $text, $values);
     }
 
     public function postflight(string $type, InstallerAdapter $adapter): bool
@@ -96,7 +116,7 @@ class PlgSystemPopupsInstallerScript
             // Never block the install: the plugin can be enabled by hand.
             $app = Factory::getApplication();
             if ($app instanceof CMSApplication) {
-                $app->enqueueMessage('Yoolab Builder Popups: could not enable the plugin, enable it in System > Plugins: ' . $e->getMessage(), 'warning');
+                $app->enqueueMessage(self::text('NOT_ENABLED', 'Yoolab Builder Popups: could not enable the plugin, enable it in System > Plugins: %error%', ['%error%' => $e->getMessage()]), 'warning');
             }
         }
 
@@ -126,7 +146,7 @@ class PlgSystemPopupsInstallerScript
             // Never block the uninstall: the article can be trashed by hand.
             $app = Factory::getApplication();
             if ($app instanceof CMSApplication) {
-                $app->enqueueMessage('Yoolab Builder Popups: could not trash the Site-wide popups article: ' . $e->getMessage(), 'warning');
+                $app->enqueueMessage(self::text('NOT_TRASHED', 'Yoolab Builder Popups: could not trash the Site-wide popups article: %error%', ['%error%' => $e->getMessage()]), 'warning');
             }
         }
 
